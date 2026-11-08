@@ -1,6 +1,6 @@
 (() => {
   const root = document.documentElement;
-  const storageKey = "hs-theme";
+  const storageKey = "vc-theme";
 
   function getTheme() {
     return root.dataset.theme === "dark" ? "dark" : "light";

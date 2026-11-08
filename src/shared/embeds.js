@@ -86,7 +86,7 @@ export function createBaseEmbed({
 
 export { createBaseEmbed as buildBaseEmbed };
 
-export function convertLegacyPayload(payload, footerText = "Powered by HS-Service") {
+export function convertLegacyPayload(payload, footerText = "Powered by VC-Service") {
   if (!payload || payload.flags === MessageFlags.IsComponentsV2 || !Array.isArray(payload.embeds) || !payload.embeds.length) return payload;
   const firstEmbed = typeof payload.embeds[0]?.toJSON === "function" ? payload.embeds[0].toJSON() : payload.embeds[0];
   const container = new ContainerBuilder().setAccentColor(parseColor(firstEmbed?.color, palette.ink));
@@ -259,7 +259,7 @@ export function buildServerInfoComponents(guild, stats) {
       `관리자 · ${stats.adminCount}명`
     ].join("\n")))
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent("-# Powered by HS-Service"));
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent("-# Powered by VC-Service"));
 
   return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
 }

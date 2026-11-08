@@ -357,7 +357,7 @@ export function buildTicketClosedNoticePayload({ channelId }) {
         separator(),
         { type: 1, components: [reopen, remove, notes] },
         separator(),
-        textDisplay("Powered by HS-Service")
+        textDisplay("Powered by VC-Service")
       ], palette.graphite)
     ]
   };

@@ -6,7 +6,7 @@ import { connectMongo, disconnectMongo, mongoose } from "../src/database/connect
 const APPLY_FLAG = "--apply";
 const apply = process.argv.slice(2).includes(APPLY_FLAG);
 const mongoUri = process.env.MONGODB_URI?.trim();
-const mongoDbName = process.env.MONGODB_DB_NAME?.trim() || "hs_service";
+const mongoDbName = process.env.MONGODB_DB_NAME?.trim() || "vc_service";
 const sourcePlan = "basic";
 const targetPlan = "standard";
 

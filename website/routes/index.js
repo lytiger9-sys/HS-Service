@@ -23,7 +23,7 @@ function saveSession(req) {
 
 function renderActivation(res, context, message = "", extra = {}) {
   return res.render("activation", {
-    title: "HS Service 시작하기",
+    title: "VC Service 시작하기",
     botName: context.config.botName,
     message,
     currentUser: res.locals.currentUser,

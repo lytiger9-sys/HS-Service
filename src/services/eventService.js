@@ -23,7 +23,7 @@ function eventPayload(event, ended = false) {
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
     .addActionRowComponents(eventComponents(event, ended)[0])
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent("Powered by HS-Service"));
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent("Powered by VC-Service"));
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
 }
 

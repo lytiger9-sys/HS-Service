@@ -253,7 +253,7 @@ export function createShopService(context) {
     );
     container.addActionRowComponents(row);
     container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# HS-Service"));
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# Powered by VC-Service"));
     return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
   }
   async function publish(guild, channelId) {

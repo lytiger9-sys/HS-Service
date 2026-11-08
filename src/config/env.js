@@ -33,13 +33,21 @@ function readBoolean(name, fallback = false) {
   return ["1", "true", "yes", "on"].includes(raw.trim().toLowerCase());
 }
 
+function readWebHost() {
+  const raw = process.env.WEB_HOST?.trim();
+  if (!raw) return "0.0.0.0";
+  if (!/^https?:\/\//i.test(raw)) return raw.replace(/\/+$/, "");
+
+  return "0.0.0.0";
+}
+
 export function loadConfig() {
   return {
-    botName: process.env.BOT_NAME?.trim() || "HS System",
+    botName: process.env.BOT_NAME?.trim() || "VC 종합봇",
     discordToken: readRequired("DISCORD_TOKEN"),
     allowedGuildId: readRequired("ALLOWED_GUILD_ID"),
     mongoUri: readRequired("MONGODB_URI"),
-    mongoDbName: process.env.MONGODB_DB_NAME?.trim() || "hs_service",
+    mongoDbName: process.env.MONGODB_DB_NAME?.trim() || "vc_service",
     discordClientId: readRequired("DISCORD_CLIENT_ID"),
     discordClientSecret: readRequired("DISCORD_CLIENT_SECRET"),
     discordCallbackUrl: readRequired("DISCORD_CALLBACK_URL"),
@@ -47,7 +55,7 @@ export function loadConfig() {
     licenseAdminId: process.env.LICENSE_ADMIN_ID?.trim() || "",
     licenseAdminPassword: process.env.LICENSE_ADMIN_PASSWORD || "",
     sessionCookieSecure: readBoolean("SESSION_COOKIE_SECURE", false),
-    webHost: process.env.WEB_HOST?.trim() || "0.0.0.0",
+    webHost: readWebHost(),
     webPort: readNumber("PORT", readNumber("WEB_PORT", 3000))
   };
 }

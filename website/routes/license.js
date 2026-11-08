@@ -113,7 +113,7 @@ export function createLicenseRouter(context) {
         count: licenses.length,
         licenses: licenses.map((license) => ({
           id: String(license._id),
-          key: license.key || `HS-••••-••••-${license.keyLast4 || ""}`,
+          key: license.key || `VC-••••-••••-${license.keyLast4 || ""}`,
           plan: license.plan || "-",
           durationDays: license.durationDays || 0,
           status: license.status || "-",
@@ -133,7 +133,7 @@ export function createLicenseRouter(context) {
       const filters = normalizeLicenseFilters(req.query);
       const licenses = filterLicenses(allLicenses, filters);
       const rows = licenses.map((license) => ({
-        "라이선스 키": license.key || `HS-••••-••••-${license.keyLast4 || ""}`,
+        "라이선스 키": license.key || `VC-••••-••••-${license.keyLast4 || ""}`,
         "플랜": license.plan || "-",
         "사용 기간(일)": license.durationDays || 0,
         "상태": license.status || "-",
@@ -148,7 +148,7 @@ export function createLicenseRouter(context) {
       XLSX.utils.book_append_sheet(workbook, worksheet, "라이선스 목록");
       const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
       res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-      res.setHeader("Content-Disposition", `attachment; filename="hs-service-licenses-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+        res.setHeader("Content-Disposition", `attachment; filename="vc-service-licenses-${new Date().toISOString().slice(0, 10)}.xlsx"`);
       return res.send(buffer);
     } catch (error) {
       return next(error);

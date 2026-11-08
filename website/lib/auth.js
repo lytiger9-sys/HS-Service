@@ -5,7 +5,7 @@ import passportDiscord from "passport-discord";
 
 const { Strategy: DiscordStrategy } = passportDiscord;
 
-export const SESSION_COOKIE_NAME = "hs.sid";
+export const SESSION_COOKIE_NAME = "vc.sid";
 
 function buildAvatarUrl(profile) {
   if (profile.avatar) {

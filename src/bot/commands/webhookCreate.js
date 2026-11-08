@@ -22,7 +22,7 @@ async function downloadAvatar(value) {
 }
 
 function validateName(value) {
-  const name = String(value || "HS System").trim().slice(0, 80);
+  const name = String(value || "VC 종합봇").trim().slice(0, 80);
   if (!name) throw new Error("웹훅 이름을 입력해 주세요.");
   if (/clyde|discord/i.test(name)) throw new Error("웹훅 이름에는 clyde 또는 discord를 사용할 수 없습니다.");
   return name;

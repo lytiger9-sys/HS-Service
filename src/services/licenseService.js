@@ -23,7 +23,7 @@ function normalizeDurationDays(value) {
 
 function createPlainKey() {
   const token = crypto.randomBytes(18).toString("base64url").toUpperCase();
-  return `HS-${token.slice(0, 6)}-${token.slice(6, 12)}-${token.slice(12, 18)}`;
+  return `VC-${token.slice(0, 6)}-${token.slice(6, 12)}-${token.slice(12, 18)}`;
 }
 
 function hashKey(key) {
@@ -123,7 +123,7 @@ export function createLicenseService() {
     async findByKey(key) {
       const normalizedKey = String(key || "").trim().toUpperCase();
       // createPlainKey() uses base64url, so a valid issued key may contain `_` or `-` inside a segment.
-      if (!/^HS-[A-Z0-9_-]{6}(?:-[A-Z0-9_-]{6}){2}$/.test(normalizedKey)) return null;
+      if (!/^VC-[A-Z0-9_-]{6}(?:-[A-Z0-9_-]{6}){2}$/.test(normalizedKey)) return null;
       const license = await LicenseModel.findOne({ $or: [{ key: normalizedKey }, { keyHash: hashKey(normalizedKey) }] });
       if (!license) return null;
       refreshExpiredStatus(license);
