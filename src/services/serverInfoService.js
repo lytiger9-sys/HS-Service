@@ -2,7 +2,8 @@ import { ChannelType, PermissionFlagsBits } from "discord.js";
 import { buildServerInfoComponents } from "../shared/embeds.js";
 
 function sortMembersByJoinDate(members) {
-  return [...members.values()]
+  const list = members ? [...members.values()].filter(Boolean) : [];
+  return list
     .filter((member) => member.joinedTimestamp)
     .sort((left, right) => right.joinedTimestamp - left.joinedTimestamp);
 }
@@ -24,18 +25,20 @@ function formatAdministrator(member) {
 export function createServerInfoService(context, guildState) {
   async function getOverview(guild) {
     const members = await guild.members.fetch({ force: true }).catch(() => guild.members.cache);
-    const allMembers = [...members.values()];
+    const allMembers = members ? [...members.values()].filter(Boolean) : [];
     const memberList = sortMembersByJoinDate(members);
 
-    const bots = allMembers.filter((member) => member.user.bot).length;
+    const bots = allMembers.filter((member) => member.user?.bot).length;
     const humans = allMembers.length - bots;
 
     const administrators = allMembers
-      .filter((member) => member.permissions.has(PermissionFlagsBits.Administrator))
+      .filter((member) => member.permissions?.has(PermissionFlagsBits.Administrator))
       .map(formatAdministrator);
-    
+
     const channels = await guild.channels.fetch().catch(() => guild.channels.cache);
-    const countableChannels = [...channels.values()].filter((channel) => channel.type !== ChannelType.GuildCategory && !channel.isThread?.());
+    const countableChannels = (channels ? [...channels.values()].filter(Boolean) : []).filter(
+      (channel) => channel.type !== ChannelType.GuildCategory && !channel.isThread?.()
+    );
     const roles = await guild.roles.fetch().catch(() => guild.roles.cache);
     const owner = await guild.fetchOwner().catch(() => null);
 
@@ -46,7 +49,7 @@ export function createServerInfoService(context, guildState) {
       adminCount: administrators.length,
       administrators,
       channels: countableChannels.length,
-      roles: roles.size,
+      roles: roles?.size ?? 0,
       ownerTag: owner?.user?.tag ?? "",
       joinOrder: memberList
     };
@@ -74,7 +77,7 @@ export function createServerInfoService(context, guildState) {
       guild,
       ...overview,
       recentPunishments: state?.punishments?.slice(0, 5) ?? [],
-      activePolls: Object.values(state?.polls ?? {}).filter((poll) => poll.messageId),
+      activePolls: Object.values(state?.polls ?? {}).filter((poll) => poll?.messageId),
       tempChannels: Object.values(state?.tempChannels ?? {})
     };
   }
