@@ -14,8 +14,8 @@ lavalink:
       http: true
       local: false
   plugins:
-    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
-      snapshot: false
+    - dependency: "dev.lavalink.youtube:youtube-plugin:f45bbb7aebfcbc1c553769e04af6cd43afa8b7c3"
+      snapshot: true
 
 plugins:
   youtube:
@@ -26,8 +26,10 @@ plugins:
     clients:
       - WEB
       - TV
+      - MWEB
       - ANDROID_VR
       - WEBEMBEDDED
+      - TVHTML5_SIMPLY
     oauth:
       enabled: true
       refreshToken: "${YOUTUBE_REFRESH_TOKEN:}"
