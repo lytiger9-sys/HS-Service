@@ -15,12 +15,28 @@ export function createMusicService(context) {
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
   }
 
+  async function waitForLavalink(timeoutMs = 180_000) {
+    const startedAt = Date.now();
+    const endpoint = `${context.config.lavalinkSecure ? "https" : "http"}://${context.config.lavalinkHost}:${context.config.lavalinkPort}/version`;
+    while (Date.now() - startedAt < timeoutMs) {
+      try {
+        await fetch(endpoint, { signal: AbortSignal.timeout(3000) });
+        return;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+    }
+    throw new Error("Lavalink가 제한 시간 안에 준비되지 않았습니다.");
+  }
+
   async function initialize(client) {
     if (!context.config.lavalinkHost) {
       console.warn("[music] Lavalink is not configured; music playback is disabled.");
       return null;
     }
     if (manager) return manager;
+
+    await waitForLavalink();
 
     manager = new LavalinkManager({
       nodes: [{
