@@ -28,7 +28,11 @@ export function createMusicService(context) {
         host: context.config.lavalinkHost,
         port: context.config.lavalinkPort,
         authorization: context.config.lavalinkPassword,
-        secure: context.config.lavalinkSecure
+        secure: context.config.lavalinkSecure,
+        retryAmount: 60,
+        retryDelay: 5000,
+        retryTimespan: -1,
+        closeOnError: false
       }],
       sendToShard: (guildId, payload) => {
         const guild = client.guilds.cache.get(guildId);
