@@ -40,6 +40,9 @@ export function createMusicService(context) {
     });
     manager.on("nodeConnect", (node) => console.log(`[music] Lavalink node connected: ${node.id}`));
     manager.on("nodeError", (node, error) => console.error(`[music] Lavalink node error: ${node.id}`, error));
+    manager.nodeManager?.on("error", (node, error) => {
+      console.error(`[music] Lavalink connection error: ${node?.id || "unknown"}`, error);
+    });
     manager.on("trackStart", async (player, track) => {
       console.log(`[music] track started: ${track?.info?.title || "unknown"} (${player.guildId})`);
       await refreshPanelMessages(player.guildId);
