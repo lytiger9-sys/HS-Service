@@ -105,6 +105,10 @@ export function createMusicService(context) {
 
   function readyManager() {
     if (!manager) throw new Error("Lavalink가 연결되지 않았습니다. 관리자에게 서버 설정을 확인해 주세요.");
+    const node = manager.nodeManager?.getNode?.(context.config.lavalinkNodeId || "main");
+    if (!node || node.connected !== true) {
+      throw new Error("Lavalink가 아직 연결 중입니다. 잠시 후 다시 시도해 주세요.");
+    }
     return manager;
   }
 
