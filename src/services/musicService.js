@@ -1,5 +1,4 @@
 import { LavalinkManager } from "lavalink-client";
-import { resolveAudio } from "./ytDlpService.js";
 import { buildMusicPanelPayload, buildMusicQueuePayload } from "./musicPanelService.js";
 
 export function createMusicService(context) {
@@ -133,26 +132,12 @@ export function createMusicService(context) {
   }
 
   async function enqueueQuery(player, query, requester) {
-    const sourceResult = await withTimeout(
+    const result = await withTimeout(
       player.search(`ytsearch:${query}`, requester),
       "관련 곡 검색 응답이 늦어 자동재생을 건너뛰었습니다."
     );
-    const sourceUrl = sourceResult?.tracks?.[0]?.info?.uri;
-    if (!sourceUrl) throw new Error("관련 곡을 찾지 못했습니다.");
-    const audio = await withTimeout(
-      resolveAudio(sourceUrl),
-      "관련 음원 변환 응답이 늦어 자동재생을 건너뛰었습니다."
-    );
-    const result = await withTimeout(
-      player.search(audio.url, requester),
-      "관련 음원 응답이 늦어 자동재생을 건너뛰었습니다."
-    );
     if (!result?.tracks?.length) throw new Error("관련 음원을 찾지 못했습니다.");
     const track = result.tracks[0];
-    if (track.info) {
-      track.info.title = audio.title;
-      track.info.uri = audio.webpageUrl;
-    }
     await player.queue.add(track);
     if (!player.playing) await player.play();
     return track;
@@ -174,27 +159,13 @@ export function createMusicService(context) {
       const musicSettings = await context.services.guildState.ensure(interaction.guildId).then((state) => state.music || {});
       await player.setVolume(Number.isInteger(musicSettings.defaultVolume) ? musicSettings.defaultVolume : 50);
 
-      const sourceResult = /^https?:\/\//i.test(query)
-        ? { tracks: [{ info: { uri: query, title: query } }] }
-        : await withTimeout(
-          player.search(`ytsearch:${query}`, interaction.user),
-          "YouTube 검색 응답이 늦어 재생을 취소했습니다. 잠시 후 다시 시도해 주세요."
-        );
-      const sourceUrl = sourceResult?.tracks?.[0]?.info?.uri;
-      if (!sourceUrl) throw new Error("검색 결과에서 재생 주소를 찾지 못했습니다.");
-
-      const audio = await withTimeout(
-        resolveAudio(sourceUrl),
-        "음원 변환 응답이 늦어 재생을 취소했습니다."
-      );
       const result = await withTimeout(
-        player.search(audio.url, interaction.user),
-        "음원 서버 응답이 늦어 재생을 취소했습니다. 잠시 후 다시 시도해 주세요."
+        player.search(
+          /^https?:\/\//i.test(query) ? query : `ytsearch:${query}`,
+          interaction.user
+        ),
+        "YouTube 검색 응답이 늦어 재생을 취소했습니다. 잠시 후 다시 시도해 주세요."
       );
-      if (result?.tracks?.[0]?.info) {
-        result.tracks[0].info.title = audio.title;
-        result.tracks[0].info.uri = audio.webpageUrl;
-      }
       if (!result?.tracks?.length) throw new Error("검색 결과를 찾지 못했습니다.");
       const track = result.tracks[0];
       player.queue.add(track);
