@@ -39,6 +39,10 @@ export function createAssignmentService(context, guildState) {
       return false;
     }
 
+    if (role.permissions.has(PermissionFlagsBits.Administrator)) {
+      return false;
+    }
+
     if (!member.roles.cache.has(role.id)) {
       await member.roles.add(role.id, "channel assignment").catch(async () => {
         await context.services.logs.sendLogByKey(message.guild.id, "systemChannelId", {

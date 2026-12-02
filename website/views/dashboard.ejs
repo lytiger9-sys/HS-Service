@@ -72,7 +72,7 @@
       </section>
 
       <section class="panel-stack <%= panelClass('administrators') %>" data-panel="administrators">
-        <%- include('partials/admins-panel', { administrators, staffMembers, formatDate }) %>
+        <%- include('partials/admins-panel', { guild, administrators, staffMembers, settings, formatDate }) %>
         <%- include('partials/staff-panel', { guild, channels, settings, staffMembers, staffCounts, formatDate }) %>
       </section>
 
@@ -162,7 +162,7 @@
 
       </section>
 
-      <%- include('partials/ticket-panel', { guild, channels, settings, panelClass }) %>
+      <%- include('partials/ticket-panel', { guild, channels, settings, openTicketCount: typeof openTicketCount === 'number' ? openTicketCount : 0, panelClass }) %>
 
       <section class="panel-stack <%= panelClass('security') %>" data-panel="security">
         <article class="card section-panel">
@@ -213,45 +213,6 @@
               <label class="field full">
                 <span>욕설 목록</span>
                 <textarea name="profanityWords" rows="4"><%= (settings.security.profanityWords || []).join('\n') %></textarea>
-              </label>
-            </div>
-            <button class="primary" type="submit">저장</button>
-          </form>
-        </article>
-      </section>
-
-      <section class="panel-stack <%= panelClass('assignment') %>" data-panel="assignment">
-        <article class="card section-panel">
-          <div class="section-head">
-            <div>
-              <p class="eyebrow">Role Assignment</p>
-              <h3>메시지 역할 지급</h3>
-            </div>
-            <label class="field toggle section-toggle">
-              <input type="checkbox" form="assignment-settings-form" name="assignmentEnabled" <%= settings.assignment.enabled !== false ? 'checked' : '' %> />
-              <span>할당 기능 활성화</span>
-            </label>
-          </div>
-
-          <form class="settings-form" id="assignment-settings-form" method="post" action="/guild/<%= guild.id %>/settings/assignment">
-            <div class="form-grid">
-              <label class="field">
-                <span>대상 채널</span>
-                <select name="assignmentChannelId">
-                  <option value="">선택 안 함</option>
-                  <% channels.text.forEach((channel) => { %>
-                    <option value="<%= channel.id %>" <%= settings.assignment.channelId === channel.id ? 'selected' : '' %>><%= channel.label %></option>
-                  <% }) %>
-                </select>
-              </label>
-              <label class="field">
-                <span>부여 역할</span>
-                <select name="assignmentRoleId">
-                  <option value="">선택 안 함</option>
-                  <% roles.forEach((role) => { %>
-                    <option value="<%= role.id %>" <%= settings.assignment.roleId === role.id ? 'selected' : '' %>><%= role.label %></option>
-                  <% }) %>
-                </select>
               </label>
             </div>
             <button class="primary" type="submit">저장</button>
@@ -323,7 +284,7 @@
                 <select name="pollChannelId">
                   <option value="">선택 안 함</option>
                   <% channels.text.forEach((channel) => { %>
-                    <option value="<%= channel.id %>"><%= channel.label %></option>
+                    <option value="<%= channel.id %>" <%= settings.polls.draft?.channelId === channel.id ? 'selected' : '' %>><%= channel.label %></option>
                   <% }) %>
                 </select>
               </label>
@@ -336,7 +297,7 @@
               </label>
               <label class="field">
                 <span>질문</span>
-                <input type="text" name="pollQuestion" data-poll-preview="question" />
+                <input type="text" name="pollQuestion" value="<%= settings.polls.draft?.question || '' %>" data-poll-preview="question" />
               </label>
               <label class="field">
                 <span>투표 만료 기간</span>
@@ -345,11 +306,11 @@
               </label>
               <label class="field full">
                 <span>설명</span>
-                <textarea name="pollDescription" rows="4" data-poll-preview="description"></textarea>
+                <textarea name="pollDescription" rows="4" data-poll-preview="description"><%= settings.polls.draft?.description || '' %></textarea>
               </label>
               <label class="field full">
                 <span>항목(한 줄에 하나, 자유 입력을 켜면 별도 항목이 추가됩니다)</span>
-                <textarea name="pollOptions" rows="5" data-poll-preview="options"></textarea>
+                <textarea name="pollOptions" rows="5" data-poll-preview="options"><%= (settings.polls.draft?.options || []).join('\n') %></textarea>
               </label>
               <label class="field poll-result-field">
                 <span>결과 표시</span>
@@ -359,7 +320,7 @@
                 </select>
               </label>
               <label class="field toggle poll-free-toggle">
-                <input type="checkbox" name="pollFreeText" checked data-poll-preview="freeText" />
+                <input type="checkbox" name="pollFreeText" <%= settings.polls.draft?.freeTextEnabled !== false ? 'checked' : '' %> data-poll-preview="freeText" />
                 <span>자유 입력 항목 추가</span>
               </label>
             </div>

@@ -19,10 +19,17 @@ function parseImageUrl(value) {
   }
 }
 
+function normalizeEmojiName(value) {
+  const normalized = String(value || "")
+    .normalize("NFKD")
+    .replace(/[^A-Za-z0-9_]/g, "")
+    .slice(0, 32);
+  return normalized.length >= 2 ? normalized : `emoji${Date.now().toString(36)}`;
+}
+
 function nameFromUrl(url) {
   const filename = decodeURIComponent(url.pathname.split("/").pop() || "").replace(/\.[a-z0-9]+$/i, "");
-  const name = filename.replace(/[^\w~+-]/g, "").slice(0, 32);
-  return name.length >= 2 ? name : `emoji${Date.now().toString(36)}`;
+  return normalizeEmojiName(filename);
 }
 
 export function createEmojiService(context) {
@@ -30,8 +37,7 @@ export function createEmojiService(context) {
     const source = parseEmoji(value);
     const me = guild.members.me || await guild.members.fetchMe().catch(() => null);
     if (!me?.permissions.has(PermissionFlagsBits.CreateGuildExpressions)) throw new Error("봇에게 이모지 생성 권한이 없습니다.");
-    const name = String(requestedName || source.name).replace(/[^\w~+-]/g, "").slice(0, 32);
-    if (name.length < 2) throw new Error("이모지 이름은 2자 이상이어야 합니다.");
+    const name = normalizeEmojiName(requestedName || source.name);
     await guild.emojis.fetch();
     if (guild.emojis.cache.some((emoji) => emoji.name === name)) throw new Error(`이미 같은 이름의 이모지 '${name}'가 있습니다.`);
     const extension = source.animated ? "gif" : "png";

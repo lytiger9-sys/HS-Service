@@ -3,6 +3,7 @@ import { buildJoinOrderPayload } from "../commands/joinorder.js";
 import { buildEmojiListPayload } from "../commands/emoji.js";
 import { buildSoundboardListPayload } from "../commands/soundboard.js";
 import { ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from "discord.js";
+import { handleMusicButton } from "./music.js";
 
 function buildFreeTextModal(pollId) {
   const modal = new ModalBuilder()
@@ -24,8 +25,7 @@ function buildBannerRegistrationModal() {
   const modal = new ModalBuilder().setCustomId("banner:registration").setTitle("상단배너 등록");
   const fields = [
     ["banner-license-key", "배너 라이선스 키", TextInputStyle.Short],
-    ["banner-server-name", "서버명", TextInputStyle.Short],
-    ["banner-server-link", "서버 링크", TextInputStyle.Short],
+    ["banner-server-name", "홍보 채널명", TextInputStyle.Short],
     ["banner-promo-webhook", "우리 서버 홍보 웹훅", TextInputStyle.Paragraph]
   ];
   modal.addComponents(...fields.map(([id, label, style]) => new ActionRowBuilder().addComponents(
@@ -50,6 +50,10 @@ function buildPartnerApplicationModal() {
 }
 
 export async function handleButtonInteraction(interaction, context) {
+  if (interaction.customId.startsWith("music:")) {
+    await handleMusicButton(interaction, context);
+    return;
+  }
   const [scope, action, id, extra, total] = interaction.customId.split(":");
 
   if (scope === "page" && action === "joinorder-jump") {

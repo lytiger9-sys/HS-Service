@@ -101,12 +101,16 @@ function normalizeGuildState(doc) {
 
   const staff = data.settings?.staff || {};
   const staffStatuses = staff.statuses && typeof staff.statuses === "object" ? staff.statuses : {};
+  const staffAutoSchedules = staff.autoSchedules && typeof staff.autoSchedules === "object" ? staff.autoSchedules : {};
   normalized.settings.staff = {
     ...defaults.settings.staff,
     enabled: staff.enabled ?? defaults.settings.staff.enabled,
     ...staff,
     channelId: staff.channelId || "",
     messageId: staff.messageId || "",
+    autoSchedules: {
+      ...staffAutoSchedules
+    },
     statuses: {
       ...staffStatuses
     }

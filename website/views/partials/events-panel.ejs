@@ -25,6 +25,14 @@
           </select>
         </label>
         <label class="field">
+          <span>이벤트 종류</span>
+          <select name="eventsType" data-events-type>
+            <option value="button" <%= settings.events?.type !== 'silence' ? 'selected' : '' %>>버튼 참여 후 추첨</option>
+            <option value="lastMessage" <%= ['silence', 'lastMessage'].includes(settings.events?.type) ? 'selected' : '' %>>마지막 메시지 이벤트</option>
+          </select>
+          <small class="muted" data-events-type-help>참가 버튼을 누른 참가자 중에서 이벤트 종료 후 당첨자를 추첨합니다.</small>
+        </label>
+        <label class="field">
           <span>이벤트 이름</span>
           <input type="text" name="eventsName" maxlength="256" value="<%= settings.events?.name || '' %>" />
         </label>
@@ -42,10 +50,10 @@
         </label>
         <label class="field">
           <span>추첨 인원</span>
-          <input type="number" name="eventsWinnerCount" min="1" max="100" value="<%= settings.events?.winnerCount || 1 %>" />
+          <input type="number" name="eventsWinnerCount" min="1" max="100" value="<%= ['silence', 'lastMessage'].includes(settings.events?.type) ? 1 : (settings.events?.winnerCount || 1) %>" data-events-winner-count />
         </label>
         <label class="field">
-          <span>이벤트 기한</span>
+          <span data-events-duration-label>이벤트 기한</span>
           <input type="text" inputmode="decimal" name="eventsDurationHours" value="<%= typeof formatDurationInput === 'function' ? formatDurationInput(settings.events?.durationHours || 24, 'hours') : (settings.events?.durationHours || 24) %>" data-duration-input data-duration-default-unit="hours" data-duration-minutes-min="60" data-duration-minutes-max="43200" />
           <small class="muted">예: 1시간, 1일, 90분 · 숫자만 입력하면 시간으로 저장됩니다.</small>
         </label>
@@ -60,11 +68,27 @@
 
   <% if (events?.length) { %>
     <article class="card section-panel">
+      <div class="section-head"><div><p class="eyebrow">Live Events</p><h3>현재 진행 중인 이벤트</h3></div></div>
+      <div class="data-list">
+        <% const activeEvents = events.filter((item) => !item.ended).slice(0, 20); %>
+        <% if (!activeEvents.length) { %>
+          <div class="data-list-row"><span class="muted">현재 진행 중인 이벤트가 없습니다.</span></div>
+        <% } else { %>
+          <% for (const event of activeEvents) { %>
+            <div class="data-list-row">
+              <div><strong><%= event.name %></strong><span class="muted"><%= ['silence', 'lastMessage'].includes(event.type) ? '마지막 메시지 이벤트' : '버튼 참여' %> · <%= event.prizeName || '' %></span></div>
+              <span class="muted"><%= event.expiresAt && typeof formatDate === 'function' ? `마감 ${formatDate(event.expiresAt)}` : '' %></span>
+            </div>
+          <% } %>
+        <% } %>
+      </div>
+    </article>
+    <article class="card section-panel">
       <div class="section-head"><div><p class="eyebrow">History</p><h3>이벤트 기록</h3></div></div>
       <div class="data-list">
         <% for (const event of events.slice(0, 20)) { %>
           <div class="data-list-row">
-            <div><strong><%= event.name %></strong><span class="muted"><%= event.ended ? '종료됨' : '진행 중' %> · 참가 <%= Object.keys(event.participants || {}).length %>명 · 상품 <%= event.prizeName || '' %></span></div>
+            <div><strong><%= event.name %></strong><span class="muted"><%= event.ended ? '종료됨' : '진행 중' %> · 상품 <%= event.prizeName || '' %></span></div>
             <span class="muted"><%= event.ended && event.winners?.length ? `당첨 ${event.winners.length}명 · DM 성공 ${Object.values(event.dmResults || {}).filter((status) => status === 'sent').length}명` : (event.expiresAt && typeof formatDate === 'function' ? `마감 ${formatDate(event.expiresAt)}` : '') %></span>
           </div>
         <% } %>

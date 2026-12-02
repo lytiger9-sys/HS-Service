@@ -63,7 +63,6 @@ function buildSections() {
     { id: "welcome", label: "환영", description: "신규 멤버" },
     { id: "ticket", label: "티켓", description: "봇 전용 문의" },
     { id: "security", label: "보안", description: "차단 규칙" },
-    { id: "assignment", label: "할당", description: "메시지 역할" },
     { id: "voice", label: "음성", description: "임시 채널" },
     { id: "embed", label: "임베드", description: "임베드 및 공지" },
     { id: "polls", label: "투표", description: "버튼 투표" },
@@ -94,7 +93,7 @@ function normalizeStaffSettings(settings = {}) {
 }
 
 export async function buildDashboardViewModel(context, guild, planId = "pro", licenseSession = false) {
-  const [overview, settings, notes, polls, tempChannels, stalePartners, shop, events, allLicenses] = await Promise.all([
+  const [overview, settings, notes, polls, tempChannels, stalePartners, shop, events, allLicenses, openTicketCount] = await Promise.all([
     context.services.serverInfo.getDashboardSnapshot(guild),
     context.services.settings.getSettings(guild.id),
     context.services.notes.listNotes(guild.id),
@@ -103,10 +102,16 @@ export async function buildDashboardViewModel(context, guild, planId = "pro", li
     context.services.partners.listStale(guild.id),
     context.services.shop.getShop(guild.id),
     context.services.events.list(guild.id),
-    context.services.licenses.list()
+    context.services.licenses.list(),
+    context.services.tickets.getOpenTicketCount(guild.id)
   ]);
 
-  const administrators = (overview.administrators || []).filter((admin) => !admin.isBot);
+  const administrators = (overview.administrators || [])
+    .filter((admin) => !admin.isBot)
+    .sort((left, right) => {
+      const nameOrder = String(left.displayName || left.username || left.tag || "").localeCompare(String(right.displayName || right.username || right.tag || ""), "ko");
+      return nameOrder || String(left.id).localeCompare(String(right.id));
+    });
   const staffSettings = normalizeStaffSettings(settings.staff);
   const ticketSettings = normalizeTicketSettings(settings.ticket);
   const staffStatusMap = staffSettings.statuses || {};
@@ -165,11 +170,13 @@ export async function buildDashboardViewModel(context, guild, planId = "pro", li
     noticeDm: {
       enabled: true,
       mode: "components",
+      message: "공지 내용을 입력해 주세요.",
       title: "공지 사항",
       description: "공지 내용을 입력해 주세요.",
       color: "#1a1d23",
       footer: "",
       authorName: "",
+      authorUrl: "",
       thumbnailUrl: "",
       imageUrl: "",
       componentsBody: "",
@@ -243,6 +250,7 @@ export async function buildDashboardViewModel(context, guild, planId = "pro", li
     shop: normalizedSettings.shop,
     staffMembers,
     staffCounts,
+    openTicketCount,
     channels: groupedChannels,
     roles,
     formatDate,

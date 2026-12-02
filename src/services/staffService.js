@@ -1,6 +1,7 @@
 import { ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits } from "discord.js";
 import { palette } from "../shared/embeds.js";
 import { clampText } from "../shared/naming.js";
+import { kstDateKey, kstDateParts } from "../shared/time.js";
 
 async function resolveTextChannel(guild, channelId) {
   if (!channelId) {
@@ -71,8 +72,12 @@ function normalizeStaffSettings(settings = {}) {
     embedTitle: "관리자 출퇴근 상태",
     embedDescription: "버튼을 눌러 출퇴근 상태를 변경합니다.",
     buttonLabel: "출퇴근",
+    autoSchedules: {},
     statuses: {},
     ...(settings || {}),
+    autoSchedules: {
+      ...((settings && settings.autoSchedules) || {})
+    },
     statuses: {
       ...((settings && settings.statuses) || {})
     }
@@ -279,10 +284,58 @@ export function createStaffService(context, guildState) {
     };
   }
 
+  async function applyScheduledStatuses(guildId, now = new Date()) {
+    const guild = await context.client.guilds.fetch(guildId).catch(() => null);
+    if (!guild) return { changed: 0 };
+
+    const settings = normalizeStaffSettings((await context.services.settings.getSettings(guildId)).staff);
+    if (settings.enabled === false) return { changed: 0 };
+    const parts = kstDateParts(now);
+    const dateKey = kstDateKey(now);
+    const timeKey = `${String(parts.hour).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")}`;
+    const members = await guild.members.fetch().catch(() => guild.members.cache);
+    const targets = [...members.values()]
+      .filter((member) => member.permissions.has(PermissionFlagsBits.Administrator) && !member.user.bot)
+      .map((member) => {
+        const schedule = settings.autoSchedules?.[member.id];
+        if (!schedule?.enabled) return null;
+        const isClockIn = schedule.clockIn === timeKey;
+        const isClockOut = schedule.clockOut === timeKey;
+        if (!isClockIn && !isClockOut) return null;
+        return { member, isOnDuty: isClockIn, runKey: `${dateKey}:${timeKey}` };
+      })
+      .filter(Boolean);
+
+    if (!targets.length) return { changed: 0 };
+    let changed = 0;
+    await guildState.patch(guildId, (guildStateValue) => {
+      guildStateValue.settings.staff = normalizeStaffSettings(guildStateValue.settings.staff);
+      guildStateValue.settings.staff.statuses ??= {};
+      for (const target of targets) {
+        const current = guildStateValue.settings.staff.statuses[target.member.id] || {};
+        if (current.autoAppliedKey === target.runKey) continue;
+        guildStateValue.settings.staff.statuses[target.member.id] = {
+          ...current,
+          isOnDuty: target.isOnDuty,
+          updatedAt: new Date(now).toISOString(),
+          updatedById: "auto-schedule",
+          updatedByTag: "자동 출퇴근",
+          autoAppliedKey: target.runKey
+        };
+        changed += 1;
+      }
+      return guildStateValue.settings.staff.statuses;
+    });
+
+    if (changed) await syncStaffBoard(guildId);
+    return { changed };
+  }
+
   return {
     buildRoster,
     publishBoard,
     syncStaffBoard,
-    toggleStatus
+    toggleStatus,
+    applyScheduledStatuses
   };
 }

@@ -14,9 +14,11 @@ function normalizeCount(value) {
 }
 
 function normalizeDurationDays(value) {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (["영구", "permanent", "lifetime"].includes(normalized)) return 0;
   const days = Number(value);
   if (!Number.isInteger(days) || days < 1 || days > 3650) {
-    throw new Error("라이선스 기간은 1일에서 3650일 사이의 정수여야 합니다.");
+    throw new Error("라이선스 기간은 1일에서 3650일 사이의 정수 또는 영구여야 합니다.");
   }
   return days;
 }
@@ -170,7 +172,9 @@ export function createLicenseService() {
       license.assignedGuildId = String(guildId);
       // 최초 웹 등록 시점에만 타이머를 시작하며, 재조회·재로그인으로 연장하지 않습니다.
       license.activatedAt = license.activatedAt || now;
-      license.expiresAt = new Date(existingExpiry.getTime() + license.durationDays * 24 * 60 * 60 * 1000);
+      license.expiresAt = license.durationDays === 0
+        ? null
+        : new Date(existingExpiry.getTime() + license.durationDays * 24 * 60 * 60 * 1000);
       await license.save();
       return license.toObject();
     },
@@ -183,7 +187,9 @@ export function createLicenseService() {
       license.assignedGuildId = String(guildId);
       license.recipientUserId = String(recipientUserId || "");
       license.activatedAt = now;
-      license.expiresAt = new Date(now.getTime() + license.durationDays * 24 * 60 * 60 * 1000);
+      license.expiresAt = license.durationDays === 0
+        ? null
+        : new Date(now.getTime() + license.durationDays * 24 * 60 * 60 * 1000);
       await license.save();
       return license.toObject();
     }

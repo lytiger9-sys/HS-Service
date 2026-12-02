@@ -88,7 +88,7 @@ export function createIndexRouter(context) {
       booston: "manageGuild", boostoff: "manageGuild", 복제: "manageChannels", 카테고리삭제: "manageChannels",
       이모지스틸: "manageExpressions", 이모지삭제: "manageExpressions", 사운드스틸: "manageExpressions",
       사운드삭제: "manageExpressions", 캐시지급: "administrator", partnermsg: "administrator", 계좌설정: "administrator",
-      securout: "administrator", securin: "administrator", 공지dm: "administrator"
+      securout: "administrator", securin: "administrator", 역할지급채널: "manageGuild"
     };
     const dashboardFeatureDetails = [
       ["overview", "개요", "서버 현황과 전체 인원·봇·관리자·활성 투표·임시 음성채널 상태를 한눈에 확인합니다."],
@@ -96,7 +96,7 @@ export function createIndexRouter(context) {
       ["welcome", "환영", "신규 멤버 입장 시 채널과 DM으로 보낼 환영 메시지, 제목, 색상과 변수 사용을 설정합니다."],
       ["ticket", "티켓", "티켓 카테고리·질문·저장 메모와 문의 채널 운영 방식을 관리합니다."],
       ["security", "보안", "레이드 방지, 도배·욕설·초대 링크 대응과 타임아웃 및 보안 로그 설정을 관리합니다."],
-      ["assignment", "할당", "메시지 버튼으로 지급할 역할과 서버 역할 기반의 자동 할당 기능을 설정합니다."],
+      ["assignment", "할당", "역할지급채널 명령어로 현재 채널의 메시지 작성자에게 역할을 자동 지급합니다."],
       ["voice", "음성", "임시 음성채널 카테고리, 채널 이름, 최대 인원 등 음성채널 생성 규칙을 관리합니다."],
       ["embed", "임베드", "Components V2 공지 메시지, 채널·웹훅 전송, 이미지·푸터·예약 전송을 설정합니다."],
       ["polls", "투표", "투표 생성, 자유 입력, 결과 공개 범위, 만료일, 실시간 투표 로그와 진행 중인 투표를 관리합니다."],
@@ -107,7 +107,7 @@ export function createIndexRouter(context) {
       ["shop", "상점", "캐시 보상, 상품 재고·구매, 도박, 상점 임베드와 생일 보상을 관리합니다."],
       ["events", "이벤트", "이벤트를 게시하고 참가자를 추첨해 당첨 결과와 상품을 안내합니다."],
       ["purchaseFeedback", "구매로그 및 후기 자동화", "구매 정보를 기록하고 DM으로 후기를 받아 후기 채널에 자동 게시합니다."],
-      ["noticeDm", "공지 DM", "공지 DM 명령어에서 토큰을 입력하고 공지 내용을 작성하면, 해당 봇이 참여한 서버의 구성원에게 공지 DM을 순차 전송하고 완료 결과를 요청자에게 안내합니다."]
+      ["noticeDm", "공지 DM", "웹사이트에서 1회성 봇 토큰과 공지 내용을 입력해 현재 서버 구성원에게 공지 DM을 전송합니다."]
 
     ].map(([id, label, description]) => ({
       id,
@@ -117,14 +117,14 @@ export function createIndexRouter(context) {
     }));
     const includesGuideFeature = (plan, featureId) => plan.tabs.includes(featureId) || (plan.id === "pro" && featureId === "noticeDm");
     const commands = [...commandMap.entries()].map(([name, command]) => {
-      const feature = name === "공지dm" ? "noticeDm" : commandFeature(name);
+      const feature = commandFeature(name);
       const planIds = PLAN_DEFINITIONS
         .filter((plan) => !feature || includesGuideFeature(plan, feature))
         .map((plan) => plan.id);
       return {
         name,
         description: command.data.toJSON().description || "서버 기능을 실행합니다.",
-        feature: feature ? (feature === "noticeDm" ? "공지 DM" : (PLAN_TAB_LABELS[feature] || feature)) : "공통",
+        feature: feature ? (PLAN_TAB_LABELS[feature] || feature) : "공통",
         permission: permissionLabels[permissions[name] || "public"],
         planIds,
         plans: PLAN_DEFINITIONS.filter((plan) => planIds.includes(plan.id)).map((plan) => plan.label)
@@ -314,7 +314,8 @@ export function createIndexRouter(context) {
           delete req.session.activeGuildId;
         }
         const managedGuilds = await getManagedGuilds(req, context);
-        return renderActivation(res, context, req.query.error || "", {
+        const authMessage = req.query.auth === "failed" ? "Discord 로그인에 실패했습니다. 다시 시도해 주세요." : "";
+        return renderActivation(res, context, req.query.error || authMessage, {
           managedGuilds,
           selectedGuildId: typeof req.query.guildId === "string" ? req.query.guildId : ""
         });

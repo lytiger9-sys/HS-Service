@@ -5,6 +5,8 @@
   toast.setAttribute("aria-live", "polite");
     document.addEventListener("DOMContentLoaded", () => {
       if (!toast.isConnected) document.body.appendChild(toast);
+      const initialMessage = document.body.dataset.siteToastMessage;
+      if (initialMessage) showSiteToast(initialMessage, document.body.dataset.siteToastType || "error");
     });
 
   function showSiteToast(message, type = "error") {

@@ -13,7 +13,8 @@ const licenseSchema = new Schema(
     keyLast4: { type: String, required: true },
     plan: { type: String, required: true, enum: LICENSE_PLAN_IDS },
     kind: { type: String, required: true, enum: ["service", "banner"], default: "service", index: true },
-    durationDays: { type: Number, required: true, min: 1, max: 3650 },
+    // 0일은 만료일이 없는 영구 라이선스를 의미한다.
+    durationDays: { type: Number, required: true, min: 0, max: 3650 },
     status: { type: String, required: true, enum: ["available", "active", "revoked", "expired"], default: "available", index: true },
     assignedGuildId: { type: String, default: "", index: true },
     issuerGuildId: { type: String, default: "", index: true },

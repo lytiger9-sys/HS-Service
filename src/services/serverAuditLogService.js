@@ -108,6 +108,9 @@ export function createServerAuditLogService(context) {
 
   async function handleChannelDelete(channel) {
     if (!channel.guildId || isOverviewStatsChannel(channel)) return false;
+    if (channel.type === ChannelType.GuildCategory) {
+      return send(channel.guildId, "securityChannelId", "카테고리 삭제", `${channel.name || channel.id}이(가) 삭제되었습니다.`);
+    }
     const eventKey = channel.type === 4 ? "categoryChange" : "channelChange";
     return send(channel.guildId, eventKey, channel.type === 4 ? "카테고리 삭제" : "채널 삭제", `${channel.name || channel.id}이(가) 삭제되었습니다.`);
   }

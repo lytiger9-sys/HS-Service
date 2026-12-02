@@ -1,5 +1,5 @@
 <%- include('partials/head', { title }) %>
-<body class="license-auth-page">
+<body class="license-auth-page" data-site-toast-message="<%= message || '' %>">
   <main class="license-auth-shell">
     <section class="license-auth-card">
       <p class="eyebrow">License Administration</p>
@@ -8,10 +8,7 @@
       <% if (!configured) { %>
         <p class="notice danger">LICENSE_ADMIN_ID와 LICENSE_ADMIN_PASSWORD가 설정되지 않았습니다.</p>
       <% } %>
-      <% if (message) { %>
-        <p class="notice danger"><%= message %></p>
-      <% } %>
-      <form method="post" action="/license/login" class="license-form">
+      <form method="post" action="/license/login" class="license-form" data-toast-form="true">
         <label class="field">
           <span>관리자 아이디</span>
           <input type="text" name="licenseAdminId" autocomplete="username" required />

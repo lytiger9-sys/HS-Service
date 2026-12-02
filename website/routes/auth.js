@@ -1,6 +1,6 @@
 import express from "express";
 import passport from "passport";
-import { SESSION_COOKIE_NAME, signOut } from "../lib/auth.js";
+import { SESSION_COOKIE_NAME, discordCallbackUrl, signOut } from "../lib/auth.js";
 
 function saveSession(req) {
   return new Promise((resolve, reject) => {
@@ -27,7 +27,7 @@ function destroySession(req) {
   });
 }
 
-export function createAuthRouter() {
+export function createAuthRouter(context) {
   const router = express.Router();
 
   router.get("/discord", (req, res, next) => {
@@ -35,14 +35,18 @@ export function createAuthRouter() {
       return res.redirect("/");
     }
 
-    return passport.authenticate("discord", { scope: ["identify", "guilds"] })(req, res, next);
+    return passport.authenticate("discord", {
+      scope: ["identify", "guilds"],
+      callbackURL: discordCallbackUrl(req, context.config.discordCallbackUrl)
+    })(req, res, next);
   });
 
   router.get(
     "/discord/callback",
-    passport.authenticate("discord", {
-      failureRedirect: "/?auth=failed"
-    }),
+    (req, res, next) => passport.authenticate("discord", {
+      failureRedirect: "/?auth=failed",
+      callbackURL: discordCallbackUrl(req, context.config.discordCallbackUrl)
+    })(req, res, next),
     async (req, res, next) => {
       try {
         await saveSession(req);

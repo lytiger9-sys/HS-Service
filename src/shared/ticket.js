@@ -81,6 +81,7 @@ function normalizeTicketCategory(category = {}, index = 0) {
   return {
     id: normalizeText(category.id || category.categoryId, `category-${index + 1}`) || `category-${index + 1}`,
     label: clampText(normalizeText(category.label ?? category.name, ""), 80),
+    subtitle: clampText(normalizeText(category.subtitle ?? category.description, ""), 100),
     serverCategoryId: normalizeText(category.serverCategoryId || category.channelCategoryId, ""),
     questions
   };
@@ -186,7 +187,7 @@ function container(components, accentColor) {
   };
 }
 
-export function buildTicketBoardPayload(guildName, settings = {}) {
+export function buildTicketBoardPayload(guildName, settings = {}, openTicketCount = 0) {
   const ticketSettings = normalizeTicketSettings(settings);
   const openButton = new ButtonBuilder()
     .setCustomId("ticket:open")
@@ -201,6 +202,7 @@ export function buildTicketBoardPayload(guildName, settings = {}) {
         [
           textDisplay(`## ${ticketSettings.board.title || DEFAULT_TICKET_BOARD.title}\n${ticketSettings.board.description || DEFAULT_TICKET_BOARD.description}`),
           separator(),
+          textDisplay(`현재 열린 티켓 · ${Math.max(0, Number(openTicketCount) || 0)}개`),
           section("티켓을 열려면 아래 버튼을 누르세요.", openButton)
         ],
         ticketSettings.board.accentColor
@@ -227,7 +229,7 @@ export function buildTicketCategoryMenuPayload(settings = {}) {
       categories.map((category) => ({
         label: clampText(category.label, 100),
         value: category.id,
-        description: clampText(`${category.questions.length}개 질문`, 100)
+        description: clampText(category.subtitle || "문의 내용을 선택하세요.", 100)
       }))
     );
 

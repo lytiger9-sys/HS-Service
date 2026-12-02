@@ -25,10 +25,12 @@ import partnermsg from "./partnermsg.js";
 import { accountSettings, account } from "./account.js";
 import { securout, securin } from "./securityChannel.js";
 import roleAllNow from "./roleAllNow.js";
+import roleAssignmentChannel from "./roleAssignmentChannel.js";
 import webhookCreate from "./webhookCreate.js";
 import stickerAdd from "./sticker.js";
 import purchaseLog from "./purchaseLog.js";
-import notifydm from "./notifydm.js";
+import tts from "./tts.js";
+import { musicPanel } from "./music.js";
 
 export const commandList = [
   serverinfo,
@@ -58,9 +60,11 @@ export const commandList = [
   emojiAdd,
   stickerAdd,
   roleAllNow,
+  roleAssignmentChannel,
   webhookCreate,
   purchaseLog,
-  notifydm,
+  tts,
+  musicPanel,
   soundboardSteal,
   soundboardList,
   soundboardDelete,

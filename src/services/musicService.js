@@ -1,0 +1,347 @@
+import { LavalinkManager } from "lavalink-client";
+import { resolveAudio } from "./ytDlpService.js";
+import { buildMusicPanelPayload, buildMusicQueuePayload } from "./musicPanelService.js";
+
+export function createMusicService(context) {
+  let manager = null;
+  const panelChannels = new Set();
+  const queueMessages = new Map();
+
+  function withTimeout(promise, message, timeoutMs = 20_000) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  }
+
+  async function initialize(client) {
+    if (!context.config.lavalinkHost) {
+      console.warn("[music] Lavalink is not configured; music playback is disabled.");
+      return null;
+    }
+    if (manager) return manager;
+
+    manager = new LavalinkManager({
+      nodes: [{
+        id: context.config.lavalinkNodeId || "main",
+        host: context.config.lavalinkHost,
+        port: context.config.lavalinkPort,
+        authorization: context.config.lavalinkPassword,
+        secure: context.config.lavalinkSecure
+      }],
+      sendToShard: (guildId, payload) => {
+        const guild = client.guilds.cache.get(guildId);
+        guild?.shard?.send(payload);
+      },
+      client: { id: client.user.id, username: client.user.username },
+      autoSkip: true,
+      playerOptions: { defaultSearchPlatform: "ytsearch" }
+    });
+    manager.on("nodeConnect", (node) => console.log(`[music] Lavalink node connected: ${node.id}`));
+    manager.on("nodeError", (node, error) => console.error(`[music] Lavalink node error: ${node.id}`, error));
+    manager.on("trackStart", async (player, track) => {
+      console.log(`[music] track started: ${track?.info?.title || "unknown"} (${player.guildId})`);
+      await refreshPanelMessages(player.guildId);
+      await refreshQueueMessage(player.guildId);
+    });
+    manager.on("trackError", (player, track, payload) => {
+      console.error(`[music] track error: ${track?.info?.title || "unknown"} (${player.guildId})`, payload);
+    });
+    manager.on("trackStuck", (player, track, payload) => {
+      console.error(`[music] track stuck: ${track?.info?.title || "unknown"} (${player.guildId})`, payload);
+    });
+    manager.on("queueEnd", async (player, track) => {
+      const settings = await getPanelSettings(player.guildId);
+      if (!settings.autoplay || !track) return;
+      const title = track.info?.title || "";
+      const author = track.info?.author || "";
+      await enqueueQuery(player, `${author} ${title} 관련곡`.trim(), { id: "autoplay", username: "VC Music" })
+        .catch((error) => console.error("[music] related autoplay failed:", error));
+    });
+    await manager.init({ ...client.user });
+    return manager;
+  }
+
+  function getManager() {
+    return manager;
+  }
+
+  async function registerPanelChannel(guildId, channelId) {
+    if (!guildId || !channelId) return;
+    panelChannels.add(String(channelId));
+    await context.services.guildState.patch(guildId, (state) => {
+      state.music ??= {};
+      state.music.panelChannelIds ??= [];
+      if (!state.music.panelChannelIds.includes(String(channelId))) state.music.panelChannelIds.push(String(channelId));
+      return state;
+    });
+  }
+
+  async function registerPanelMessage(guildId, channelId, messageId) {
+    await registerPanelChannel(guildId, channelId);
+    await context.services.guildState.patch(guildId, (state) => {
+      state.music ??= {};
+      state.music.panelMessages ??= [];
+      state.music.panelMessages = state.music.panelMessages.filter((item) => item.channelId !== String(channelId));
+      state.music.panelMessages.push({ channelId: String(channelId), messageId: String(messageId) });
+      return state;
+    });
+  }
+
+  function registerQueueMessage(guildId, message) {
+    if (guildId && message) queueMessages.set(String(guildId), message);
+  }
+
+  function voiceChannel(interaction) {
+    const channel = interaction.member?.voice?.channel;
+    if (!channel) throw new Error("먼저 음성 채널에 들어가 주세요.");
+    if (!channel.joinable || !channel.speakable) throw new Error("봇에 음성 채널 연결 및 말하기 권한이 필요합니다.");
+    return channel;
+  }
+
+  function readyManager() {
+    if (!manager) throw new Error("Lavalink가 연결되지 않았습니다. 관리자에게 서버 설정을 확인해 주세요.");
+    return manager;
+  }
+
+  async function enqueueQuery(player, query, requester) {
+    const sourceResult = await withTimeout(
+      player.search(`ytsearch:${query}`, requester),
+      "관련 곡 검색 응답이 늦어 자동재생을 건너뛰었습니다."
+    );
+    const sourceUrl = sourceResult?.tracks?.[0]?.info?.uri;
+    if (!sourceUrl) throw new Error("관련 곡을 찾지 못했습니다.");
+    const audio = await resolveAudio(sourceUrl);
+    const result = await withTimeout(
+      player.search(audio.url, requester),
+      "관련 음원 응답이 늦어 자동재생을 건너뛰었습니다."
+    );
+    if (!result?.tracks?.length) throw new Error("관련 음원을 찾지 못했습니다.");
+    const track = result.tracks[0];
+    if (track.info) {
+      track.info.title = audio.title;
+      track.info.uri = audio.webpageUrl;
+    }
+    await player.queue.add(track);
+    if (!player.playing) await player.play();
+    return track;
+  }
+
+  async function play(interaction, query) {
+    const channel = voiceChannel(interaction);
+    const active = readyManager();
+    let player = active.getPlayer?.(interaction.guildId);
+    let createdPlayer = false;
+    if (!player) {
+      player = active.createPlayer({ guildId: interaction.guildId, voiceChannelId: channel.id, textChannelId: interaction.channelId, selfDeaf: true });
+      createdPlayer = true;
+    } else if (player.voiceChannelId !== channel.id) {
+      await player.changeVoiceState({ voiceChannelId: channel.id });
+    }
+    try {
+      if (createdPlayer) await player.connect();
+      const musicSettings = await context.services.guildState.ensure(interaction.guildId).then((state) => state.music || {});
+      await player.setVolume(Number.isInteger(musicSettings.defaultVolume) ? musicSettings.defaultVolume : 50);
+
+      const sourceResult = /^https?:\/\//i.test(query)
+        ? { tracks: [{ info: { uri: query, title: query } }] }
+        : await withTimeout(
+          player.search(`ytsearch:${query}`, interaction.user),
+          "YouTube 검색 응답이 늦어 재생을 취소했습니다. 잠시 후 다시 시도해 주세요."
+        );
+      const sourceUrl = sourceResult?.tracks?.[0]?.info?.uri;
+      if (!sourceUrl) throw new Error("검색 결과에서 재생 주소를 찾지 못했습니다.");
+
+      const audio = await resolveAudio(sourceUrl);
+      const result = await withTimeout(
+        player.search(audio.url, interaction.user),
+        "음원 서버 응답이 늦어 재생을 취소했습니다. 잠시 후 다시 시도해 주세요."
+      );
+      if (result?.tracks?.[0]?.info) {
+        result.tracks[0].info.title = audio.title;
+        result.tracks[0].info.uri = audio.webpageUrl;
+      }
+      if (!result?.tracks?.length) throw new Error("검색 결과를 찾지 못했습니다.");
+      const track = result.tracks[0];
+      player.queue.add(track);
+      if (!player.playing) await player.play();
+      await refreshPanelMessages(interaction.guildId);
+      await refreshQueueMessage(interaction.guildId);
+      return track;
+    } catch (error) {
+      if (createdPlayer) await player.destroy("playback setup failed").catch(() => {});
+      throw error;
+    }
+  }
+
+  async function pause(guildId) {
+    const player = readyManager().getPlayer?.(guildId);
+    if (!player) throw new Error("현재 재생 중인 음악이 없습니다.");
+    await player.pause();
+  }
+
+  async function togglePause(guildId) {
+    const player = readyManager().getPlayer?.(guildId);
+    if (!player) throw new Error("현재 재생 중인 음악이 없습니다.");
+    if (player.paused) {
+      await player.resume();
+    } else {
+      await player.pause();
+    }
+    await refreshPanelMessages(guildId);
+    return player.paused;
+  }
+
+  async function skip(guildId) {
+    const player = readyManager().getPlayer?.(guildId);
+    if (!player) throw new Error("현재 재생 중인 음악이 없습니다.");
+    await player.skip();
+  }
+
+  async function previous(guildId) {
+    const player = readyManager().getPlayer?.(guildId);
+    if (!player) throw new Error("현재 재생 중인 음악이 없습니다.");
+    const previousTrack = await player.queue.shiftPrevious();
+    if (!previousTrack) throw new Error("이전 곡이 없습니다.");
+    await player.play({ clientTrack: previousTrack });
+  }
+
+  async function stop(guildId) {
+    const player = readyManager().getPlayer?.(guildId);
+    if (!player) throw new Error("현재 재생 중인 음악이 없습니다.");
+    await player.destroy("stopped by user");
+    await refreshPanelMessages(guildId);
+    await refreshQueueMessage(guildId);
+  }
+
+  async function setVolume(guildId, volume) {
+    const player = readyManager().getPlayer?.(guildId);
+    if (player) await player.setVolume(volume);
+    await context.services.guildState.patch(guildId, (state) => {
+      state.music ??= {};
+      state.music.defaultVolume = volume;
+      return state;
+    });
+    await refreshPanelMessages(guildId);
+  }
+
+  async function refreshPanelMessages(guildId) {
+    const state = await context.services.guildState.ensure(guildId);
+    const payload = buildMusicPanelPayload(await getPanelSettings(guildId));
+    for (const item of state.music?.panelMessages || []) {
+      const channel = await context.client?.channels?.fetch(item.channelId).catch(() => null);
+      const panel = await channel?.messages?.fetch(item.messageId).catch(() => null);
+      await panel?.edit(payload).catch((error) => {
+        console.warn(`[music] panel refresh failed for ${item.messageId}: ${error.message}`);
+      });
+    }
+  }
+
+  async function refreshQueueMessage(guildId) {
+    const message = queueMessages.get(String(guildId));
+    if (!message) return;
+    await message.edit(buildMusicQueuePayload(getQueue(guildId))).catch(() => {
+      queueMessages.delete(String(guildId));
+    });
+  }
+
+  async function getPanelSettings(guildId) {
+    const state = await context.services.guildState.ensure(guildId);
+    const player = manager?.getPlayer?.(guildId);
+    return {
+      volume: Number.isInteger(state.music?.defaultVolume) ? state.music.defaultVolume : 50,
+      autoplay: state.music?.autoplay !== false,
+      voiceChannelId: player?.voiceChannelId || "",
+      currentTrack: player?.queue?.current || null,
+      paused: player?.paused === true
+    };
+  }
+
+  async function toggleAutoplay(guildId) {
+    const settings = await getPanelSettings(guildId);
+    const autoplay = !settings.autoplay;
+    await context.services.guildState.patch(guildId, (state) => {
+      state.music ??= {};
+      state.music.autoplay = autoplay;
+      return state;
+    });
+    await refreshPanelMessages(guildId);
+    return autoplay;
+  }
+
+  function getQueue(guildId) {
+    const player = manager?.getPlayer?.(guildId);
+    return {
+      current: player?.queue?.current || null,
+      tracks: player?.queue?.tracks || []
+    };
+  }
+
+  function getQueuedTrack(guildId, index) {
+    const player = manager?.getPlayer?.(guildId);
+    const trackIndex = Number(index);
+    if (!player || !Number.isInteger(trackIndex) || trackIndex < 0) return null;
+    return player.queue?.tracks?.[trackIndex] || null;
+  }
+
+  async function removeQueuedTrack(guildId, index) {
+    const player = manager?.getPlayer?.(guildId);
+    const trackIndex = Number(index);
+    if (!player || !Number.isInteger(trackIndex) || trackIndex < 0 || trackIndex >= (player.queue?.tracks?.length || 0)) {
+      throw new Error("해당 대기열 곡을 찾을 수 없습니다.");
+    }
+    const [removed] = player.queue.tracks.splice(trackIndex, 1);
+    await refreshQueueMessage(guildId);
+    return removed;
+  }
+
+  async function hasActivePanelMessage(guildId, channelId) {
+    const state = await context.services.guildState.ensure(guildId);
+    const entry = (state.music?.panelMessages || []).find((item) => item.channelId === String(channelId));
+    if (!entry) return false;
+
+    const channel = await context.client?.channels?.fetch(String(channelId)).catch(() => null);
+    const panel = await channel?.messages?.fetch(entry.messageId).catch(() => null);
+    if (panel) {
+      panelChannels.add(String(channelId));
+      return true;
+    }
+
+    panelChannels.delete(String(channelId));
+    await context.services.guildState.patch(guildId, (current) => {
+      current.music ??= {};
+      current.music.panelMessages = (current.music.panelMessages || []).filter((item) => item.messageId !== entry.messageId);
+      current.music.panelChannelIds = (current.music.panelChannelIds || []).filter((id) => id !== String(channelId));
+      return current;
+    });
+    return false;
+  }
+
+  async function handlePanelMessage(message) {
+    if (!message.guild || message.author?.bot) return false;
+    if (!await hasActivePanelMessage(message.guildId, message.channelId)) return false;
+    const query = message.content?.trim();
+    if (!query) return false;
+    await message.delete().catch(() => {});
+    try {
+      const track = await play({
+        guildId: message.guildId,
+        channelId: message.channelId,
+        member: message.member,
+        user: message.author
+      }, query);
+      const notice = await message.channel.send({ content: `🎵 **${track.info?.title || query}**을(를) 대기열에 추가했습니다.` }).catch(() => null);
+      if (notice) setTimeout(() => notice.delete().catch(() => {}), 3000);
+    } catch (error) {
+      if (error.message === "먼저 음성 채널에 들어가 주세요.") {
+        const notice = await message.channel.send({ content: "먼저 음성채널에 들어와 주세요." }).catch(() => null);
+        if (notice) setTimeout(() => notice.delete().catch(() => {}), 3000);
+      }
+      console.warn(`[music] panel request failed for ${query}: ${error.message}`);
+    }
+    return true;
+  }
+
+  return { initialize, getManager, registerPanelChannel, registerPanelMessage, registerQueueMessage, getPanelSettings, getQueue, getQueuedTrack, removeQueuedTrack, handlePanelMessage, play, pause, togglePause, previous, skip, stop, setVolume, toggleAutoplay };
+}

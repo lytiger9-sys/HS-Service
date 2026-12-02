@@ -145,17 +145,18 @@ export function createMessageLogService(context) {
       return false;
     }
 
+    const hasEmbed = (snapshot?.embeds?.length ?? 0) > 0;
     const files = buildDeletedAttachmentFiles(snapshot);
     await sendServerLog(guildId, "messageChange", {
       embeds: [
         buildBaseEmbed({
-          title: "메시지 삭제",
-          description: `${resolveAuthorLabel(snapshot)}의 메시지가 삭제되었습니다.`,
+          title: hasEmbed ? "임베드 삭제" : "메시지 삭제",
+          description: `${resolveAuthorLabel(snapshot)}의 ${hasEmbed ? "임베드" : "메시지"}가 삭제되었습니다.`,
           color: palette.danger,
           fields: [
             { name: "채널", value: resolveChannelLabel(snapshot), inline: true },
             { name: "작성자", value: resolveAuthorLabel(snapshot), inline: true },
-            { name: "내용", value: shorten(normalizeText(snapshot?.content)), inline: false },
+            { name: "내용", value: hasEmbed ? "임베드 삭제" : shorten(normalizeText(snapshot?.content)), inline: false },
             { name: "첨부파일", value: summarizeAttachments(snapshot), inline: false }
           ],
           timestamp: Date.now()

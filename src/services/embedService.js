@@ -67,6 +67,12 @@ function normalizeRoleMentions(value, guild) {
   return text;
 }
 
+function replaceRecipientToken(value, recipientId, token = "{user}") {
+  if (!/^\d{15,22}$/.test(String(recipientId || ""))) return String(value || "");
+  const escapedToken = String(token).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return String(value || "").replace(new RegExp(escapedToken, "gi"), `<@${recipientId}>`);
+}
+
 function normalizeComponentMediaUrl(value, label) {
   try {
     const url = new URL(String(value || "").trim());
@@ -81,25 +87,28 @@ function countComponentTree(component) {
   return 1 + (component?.components || []).reduce((count, child) => count + countComponentTree(child), 0);
 }
 
-function mentionPayload(settings, guild, includeContent = false) {
-  const source = [
+function mentionPayload(settings, guild, includeContent = false, options = {}) {
+  const rawSource = [
     settings.title,
     settings.description,
     settings.footer,
     settings.authorName,
     settings.componentsBody,
     ...(settings.fields || []).flatMap((field) => [field?.name, field?.value])
-  ].filter(Boolean).map((value) => normalizeRoleMentions(value, guild)).join("\n");
-  const everyone = /@everyone\b/.test(source);
-  const here = /@here\b/.test(source);
-  const roles = [...source.matchAll(/<@&(\d{15,22})>/g)].map((match) => match[1]);
+  ].filter(Boolean).join("\n");
+  const source = normalizeRoleMentions(replaceRecipientToken(rawSource, options.recipientId, options.recipientToken), guild);
+  const everyone = !options.disableEveryoneMentions && /@everyone\b/.test(source);
+  const here = !options.disableEveryoneMentions && /@here\b/.test(source);
+  const roles = options.disableRoleMentions ? [] : [...source.matchAll(/<@&(\d{15,22})>/g)].map((match) => match[1]);
   const uniqueRoles = [...new Set(roles)];
+  const recipientId = /<@\d{15,22}>/.test(source) && /^\d{15,22}$/.test(String(options.recipientId || "")) ? String(options.recipientId) : "";
   const mentions = [everyone ? "@everyone" : "", here ? "@here" : "", ...uniqueRoles.map((id) => `<@&${id}>`)].filter(Boolean);
   return {
-    ...(includeContent && mentions.length ? { content: mentions.join(" ") } : {}),
+    ...(includeContent && (mentions.length || recipientId) ? { content: [recipientId ? `<@${recipientId}>` : "", ...mentions].filter(Boolean).join(" ") } : {}),
     allowedMentions: {
       parse: everyone || here ? ["everyone"] : [],
-      roles: uniqueRoles
+      roles: uniqueRoles,
+      ...(recipientId ? { users: [recipientId] } : {})
     }
   };
 }
@@ -121,12 +130,15 @@ function legacyPayload(guild, settings) {
   return { embeds: [embed], ...mentionPayload(settings, guild, true), username: guild?.name };
 }
 
-function componentsPayload(settings, guild) {
+function componentsPayload(settings, guild, options = {}) {
   const container = new ContainerBuilder().setAccentColor(parseColor(settings.color));
   const contentParts = [];
+  if (settings.authorName) {
+    contentParts.push(settings.authorUrl ? `[${settings.authorName}](${settings.authorUrl})` : `**${settings.authorName}**`);
+  }
   if (settings.title) contentParts.push(`# ${settings.title}`);
   if (settings.componentsBody) contentParts.push(settings.componentsBody);
-  const content = normalizeRoleMentions(contentParts.join("\n\n"), guild).trim();
+  const content = normalizeRoleMentions(replaceRecipientToken(contentParts.join("\n\n"), options.recipientId, options.recipientToken), guild).trim();
   const lines = content ? content.split(/\r?\n/) : [];
   let text = [];
   let hasComponents = false;
@@ -174,6 +186,22 @@ function componentsPayload(settings, guild) {
     }
   }
   flush();
+  if (settings.imageUrl) {
+    container.addMediaGalleryComponents(
+      new MediaGalleryBuilder().addItems(
+        new MediaGalleryItemBuilder().setURL(normalizeComponentMediaUrl(settings.imageUrl, "큰 이미지"))
+      )
+    );
+    hasComponents = true;
+  }
+  if (settings.thumbnailUrl) {
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(" "))
+        .setThumbnailAccessory(new ThumbnailBuilder({ media: { url: normalizeComponentMediaUrl(settings.thumbnailUrl, "썸네일") } }))
+    );
+    hasComponents = true;
+  }
   if (settings.footer) {
     container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${normalizeRoleMentions(settings.footer, guild)}`));
@@ -181,7 +209,7 @@ function componentsPayload(settings, guild) {
   }
   if (!hasComponents) container.addTextDisplayComponents(new TextDisplayBuilder().setContent("공지 내용이 아직 설정되지 않았습니다."));
   if (countComponentTree(container.toJSON()) > 40) throw new Error("임베드 구성요소는 이미지·썸네일·실선을 합쳐 최대 40개까지 추가할 수 있습니다.");
-  return { flags: MessageFlags.IsComponentsV2, components: [container], ...mentionPayload(settings, guild, false) };
+  return { flags: MessageFlags.IsComponentsV2, components: [container], ...mentionPayload(settings, guild, false, options) };
 }
 
 export function createEmbedService(context) {
@@ -202,9 +230,9 @@ export function createEmbedService(context) {
     return channel?.isTextBased?.() ? channel : null;
   }
 
-    function buildPayload(guild, settings) {
+    function buildPayload(guild, settings, options = {}) {
     const normalized = normalizeSettings({ embed: settings });
-    return componentsPayload(normalized, guild);
+    return componentsPayload(normalized, guild, options);
   }
 
   async function sendConfigured(guild, channelId, settingsOverride = null) {

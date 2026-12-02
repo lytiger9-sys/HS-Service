@@ -65,5 +65,10 @@ export async function canUseFeature(context, guildId, feature) {
 }
 
 export function featureDeniedMessage(feature) {
-  return `${FEATURE_LABELS[feature] || "이 기능"}은 현재 라이선스 플랜에서 사용할 수 없습니다.`;
+  const label = FEATURE_LABELS[feature] || "이 기능";
+  const lastCode = label.charCodeAt(label.length - 1);
+  const hasFinalConsonant = lastCode >= 0xac00 && lastCode <= 0xd7a3
+    ? (lastCode - 0xac00) % 28 !== 0
+    : false;
+  return `${label}${hasFinalConsonant ? "은" : "는"} 현재 라이선스 플랜에서 사용할 수 없습니다.`;
 }

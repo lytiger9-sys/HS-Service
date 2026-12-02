@@ -25,6 +25,12 @@ export default async function handleInteractionCreate(interaction, context) {
       return;
     }
 
+    if (interaction.isAutocomplete()) {
+      if (interaction.commandName === "tts") await context.services.tts.autocomplete(interaction);
+      else await interaction.respond([]);
+      return;
+    }
+
     if (interaction.isButton()) {
       await handleButtonInteraction(interaction, context);
       return;

@@ -1,8 +1,10 @@
 import { buildJoinOrderPayload } from "../commands/joinorder.js";
 import { buildEmojiListPayload } from "../commands/emoji.js";
 import { PermissionFlagsBits } from "discord.js";
+import { handleMusicModal } from "./music.js";
 
 export async function handleModalInteraction(interaction, context) {
+  if (await handleMusicModal(interaction, context)) return;
 
   if (interaction.customId.startsWith("page:emoji-modal:")) {
     const [, , ownerId, totalPages] = interaction.customId.split(":");
@@ -58,7 +60,6 @@ export async function handleModalInteraction(interaction, context) {
     const slot = await context.services.partners.createBanner(interaction.guildId, {
       licenseKey: interaction.fields.getTextInputValue("banner-license-key"),
       serverName: interaction.fields.getTextInputValue("banner-server-name"),
-      serverLink: interaction.fields.getTextInputValue("banner-server-link"),
       promoWebhook: interaction.fields.getTextInputValue("banner-promo-webhook"),
       recipientUserId: interaction.user.id
     });

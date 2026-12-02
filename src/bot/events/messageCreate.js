@@ -5,6 +5,8 @@ export default async function handleMessageCreate(message, context) {
     return;
   }
 
+  await context.services.events.recordMessage(message).catch(() => null);
+
   const shopAccess = await canUseFeature(context, message.guild.id, "shop");
   if (shopAccess.featureAllowed) await context.services.shop.recordMessage(message).catch(() => null);
 

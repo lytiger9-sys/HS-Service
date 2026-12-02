@@ -1,11 +1,30 @@
 import {
   ActionRowBuilder,
+  ContainerBuilder,
   ModalBuilder,
+  MessageFlags,
   PermissionFlagsBits,
+  SeparatorBuilder,
   SlashCommandBuilder,
   TextInputBuilder,
-  TextInputStyle
+  TextInputStyle,
+  TextDisplayBuilder
 } from "discord.js";
+
+function accountResponse(content) {
+  const container = new ContainerBuilder()
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent("## 계좌 정보"))
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(content))
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent("-# VC 종합봇"));
+
+  return {
+    flags: MessageFlags.IsComponentsV2,
+    components: [container],
+    allowedMentions: { parse: [] }
+  };
+}
 
 export function buildAccountSettingsModal() {
   const modal = new ModalBuilder()
@@ -62,10 +81,8 @@ export const account = {
     const state = context.services.guildState.snapshot(interaction.guildId);
     const accountInfo = state?.account;
     if (!accountInfo?.bank || !accountInfo?.number || !accountInfo?.holder) {
-      return interaction.reply({ content: "아직 계좌 정보가 설정되지 않았습니다." });
+      return interaction.reply(accountResponse("아직 계좌 정보가 설정되지 않았습니다."));
     }
-    return interaction.reply({
-      content: `은행: ${accountInfo.bank}\n계좌번호: ${accountInfo.number}\n예금주: ${accountInfo.holder}`
-    });
+    return interaction.reply(accountResponse(`은행: ${accountInfo.bank}\n계좌번호: ${accountInfo.number}\n예금주: ${accountInfo.holder}`));
   }
 };

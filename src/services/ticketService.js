@@ -58,6 +58,12 @@ export function createTicketService(context, guildState) {
     return findOpenTicket(guildState, guildId, userId);
   }
 
+  async function getOpenTicketCount(guildId) {
+    await guildState.ensure(guildId);
+    const guild = guildState.snapshot(guildId);
+    return Object.values(guild?.tickets ?? {}).filter((ticket) => ticket.status === "open").length;
+  }
+
   async function isBotTicketChannel(guildId, channelId) {
     await guildState.ensure(guildId);
     const ticket = getTicketRecord(guildState, guildId, channelId);
@@ -79,7 +85,7 @@ export function createTicketService(context, guildState) {
       return null;
     }
 
-    const payload = buildTicketBoardPayload(guild.name, settings);
+    const payload = buildTicketBoardPayload(guild.name, settings, await getOpenTicketCount(guildId));
     const storedMessageId = settings.board.messageId || "";
 
     if (storedMessageId) {
@@ -215,6 +221,7 @@ export function createTicketService(context, guildState) {
     });
 
     await channel.send(payload);
+    await syncBoard(guild.id).catch(() => null);
 
     return { channel, existing: false, ticket: ticketRecord };
   }
@@ -291,6 +298,7 @@ export function createTicketService(context, guildState) {
       return guildStateValue.tickets[channel.id];
     });
 
+    await syncBoard(guild.id).catch(() => null);
     return ticket;
   }
 
@@ -311,6 +319,7 @@ export function createTicketService(context, guildState) {
       guildStateValue.tickets[channel.id] = { ...guildStateValue.tickets[channel.id], status: "open", closingAt: null, closedAt: null, closedById: null, closedByTag: null };
       return guildStateValue.tickets[channel.id];
     });
+    await syncBoard(guild.id).catch(() => null);
     return guildState.snapshot(guild.id).tickets[channel.id];
   }
 
@@ -333,6 +342,7 @@ export function createTicketService(context, guildState) {
       return guildStateValue.tickets[channel.id];
     });
 
+    await syncBoard(guild.id).catch(() => null);
     const timer = setTimeout(async () => {
       pendingDeletionTimers.delete(channel.id);
       const current = await guildState.ensure(guild.id).then(() => getTicketRecord(guildState, guild.id, channel.id));
@@ -450,6 +460,7 @@ export function createTicketService(context, guildState) {
     getSettings,
     getCategory,
     getOpenTicketByUser,
+    getOpenTicketCount,
     isBotTicketChannel,
     syncBoard,
     openTicket,

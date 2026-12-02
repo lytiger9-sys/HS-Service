@@ -59,6 +59,8 @@ function normalizeProduct(product = {}) {
     price: Math.max(0, Math.floor(Number(product.price) || 0)),
     stock,
     delivery: stock.join("\n"),
+    fixedStock: product.fixedStock === true || product.fixedStock === "on" || product.fixedStock === "true",
+    fixedStockContent: String(product.fixedStockContent || "").trim().slice(0, 4000),
     enabled: product.enabled !== false
   };
 }
@@ -270,7 +272,7 @@ export function createShopService(context) {
     await requireEnabled(guildId);
     const shop = await getShop(guildId); const products = shop.products.filter((p) => p.enabled).slice(0, 25);
     if (!products.length) return { content: "현재 판매 중인 상품이 없습니다.", ephemeral: true };
-    return { content: "구매할 상품을 선택하세요.", components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("shop:purchase").setPlaceholder("상품 선택").addOptions(products.map((p) => ({ label: p.name.slice(0, 100), description: `${p.price.toLocaleString()} 캐시 · 남은 재고 ${stockLines(p).length}개`.slice(0, 100), value: p.id }))))], ephemeral: true };
+    return { content: "구매할 상품을 선택하세요.", components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("shop:purchase").setPlaceholder("상품 선택").addOptions(products.map((p) => ({ label: p.name.slice(0, 100), description: `${p.price.toLocaleString()} 캐시 · ${p.fixedStock ? "고정 재고" : `남은 재고 ${stockLines(p).length}개`}`.slice(0, 100), value: p.id }))))], ephemeral: true };
   }
   async function purchase(guild, user, productId) {
     await requireEnabled(guild.id);
@@ -279,10 +281,15 @@ export function createShopService(context) {
       state.shop = normalizeShop(state.shop); product = state.shop.products.find((p) => p.id === productId && p.enabled);
       if (!product) throw new Error("상품을 찾을 수 없습니다.");
       product.stock = stockLines(product);
-      if (!product.stock.length) throw new Error("해당 상품의 재고가 없습니다.");
+      if (product.fixedStock) {
+        delivery = product.fixedStockContent;
+        if (!delivery) throw new Error("고정 재고 지급 내용을 먼저 설정해 주세요.");
+      } else {
+        if (!product.stock.length) throw new Error("해당 상품의 재고가 없습니다.");
+        delivery = product.stock.shift();
+        product.delivery = product.stock.join("\n");
+      }
       const wallet = walletOf(state.shop, user.id); if (wallet.balance < product.price) throw new Error("캐시가 부족합니다.");
-      delivery = product.stock.shift();
-      product.delivery = product.stock.join("\n");
       wallet.balance -= product.price; balance = wallet.balance;
       state.shop.purchases.unshift({ id: id(), userId: user.id, productId, productName: product.name, price: product.price, delivery, createdAt: new Date().toISOString() });
       state.shop.purchases = state.shop.purchases.slice(0, 500);
@@ -292,7 +299,7 @@ export function createShopService(context) {
       await patch(guild.id, (state) => {
         state.shop = normalizeShop(state.shop);
         const current = state.shop.products.find((entry) => entry.id === productId);
-        if (current) {
+        if (current && !current.fixedStock) {
           current.stock = [delivery, ...stockLines(current)];
           current.delivery = current.stock.join("\n");
         }

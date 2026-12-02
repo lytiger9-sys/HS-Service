@@ -7,6 +7,8 @@
   </div>
 
   <% const staffList = (staffMembers && staffMembers.length ? staffMembers : administrators) || []; %>
+  <% const autoSchedules = settings?.staff?.autoSchedules || {}; %>
+  <form id="admin-schedules-form" method="post" action="/guild/<%= guild.id %>/settings/staff-schedules" data-admin-schedules-form>
   <% if (staffList.length) { %>
     <div class="admin-list">
       <% staffList.forEach((admin) => { %>
@@ -14,8 +16,8 @@
           <img class="admin-avatar" src="<%= admin.avatarUrl %>" alt="<%= admin.displayName || admin.username || admin.tag %>" />
           <div class="admin-meta">
             <div class="admin-topline">
-              <strong><%= admin.displayName || admin.username || admin.tag %></strong>
-              <span><%= admin.username || admin.tag %></span>
+              <strong title="<%= admin.displayName || admin.username || admin.tag %>"><%= admin.displayName || admin.username || admin.tag %></strong>
+              <span title="<%= admin.username || admin.tag %>"><%= admin.username || admin.tag %></span>
             </div>
             <div class="admin-tags">
               <span class="chip">최고 역할: <%= admin.highestRole %></span>
@@ -23,13 +25,38 @@
             </div>
           </div>
           <% const isOnDuty = Boolean(admin.isOnDuty); %>
+          <span class="admin-status-note">
+            <%= admin.statusUpdatedAt ? `업데이트: ${formatDate(admin.statusUpdatedAt)}` : '기본 상태' %>
+          </span>
           <div class="admin-status">
             <span class="chip status-chip <%= isOnDuty ? 'is-on-duty' : 'is-off-duty' %>">
               <%= isOnDuty ? '출근' : '퇴근' %>
             </span>
-            <span class="admin-status-note">
-              <%= admin.statusUpdatedAt ? `업데이트: ${formatDate(admin.statusUpdatedAt)}` : '기본 상태' %>
-            </span>
+          </div>
+          <% const schedule = autoSchedules[admin.id] || {}; %>
+          <div class="admin-auto-schedule">
+            <input type="hidden" name="staffAutoEnabled_<%= admin.id %>" value="off" />
+            <% const scheduleSummary = schedule.clockIn || schedule.clockOut
+              ? `출근 ${schedule.clockIn || '--:--'} · 퇴근 ${schedule.clockOut || '--:--'}`
+              : '출퇴근 시간이 설정되지 않았습니다.'; %>
+            <span class="admin-schedule-summary"><%= scheduleSummary %></span>
+            <label class="field toggle compact-toggle">
+              <input type="checkbox" name="staffAutoEnabled_<%= admin.id %>" value="on" <%= schedule.enabled ? 'checked' : '' %> />
+              <span>자동 출퇴근</span>
+            </label>
+            <details class="admin-time-settings">
+              <summary>시간 설정</summary>
+              <div class="admin-time-fields">
+                <label class="field compact-field">
+                  <span>출근</span>
+                  <input type="time" name="staffAutoClockIn_<%= admin.id %>" value="<%= schedule.clockIn || '' %>" />
+                </label>
+                <label class="field compact-field">
+                  <span>퇴근</span>
+                  <input type="time" name="staffAutoClockOut_<%= admin.id %>" value="<%= schedule.clockOut || '' %>" />
+                </label>
+              </div>
+            </details>
           </div>
         </div>
       <% }) %>
@@ -37,5 +64,6 @@
   <% } else { %>
     <p class="muted">표시할 사용자 관리자 계정이 없습니다.</p>
   <% } %>
+  </form>
 
 </article>

@@ -1,5 +1,4 @@
 const sidebarTabs = Array.from(document.querySelectorAll(".sidebar-tab"));
-const panelRoots = Array.from(document.querySelectorAll("[data-panel]"));
 const searchInput = document.querySelector("[data-tab-search]");
 const searchResults = document.querySelector("[data-tab-search-results]");
 const toast = document.querySelector("[data-save-toast]");
@@ -31,19 +30,24 @@ function scrollToTop() {
   });
 }
 
-function activateTab(tabName, { scroll = false } = {}) {
+function activateTab(tabName, { scroll = false, persist = true } = {}) {
   const nextTab = normalizeTab(tabName);
+  const currentPanelRoots = Array.from(document.querySelectorAll("[data-panel]"));
 
   sidebarTabs.forEach((button) => {
     button.classList.toggle("is-active", button.dataset.tab === nextTab);
   });
 
-  panelRoots.forEach((panel) => {
+  currentPanelRoots.forEach((panel) => {
     panel.classList.toggle("is-hidden", panel.dataset.panel !== nextTab);
   });
 
   if (scroll) {
     scrollToTop();
+  }
+
+  if (persist && window.location.hash !== `#${nextTab}`) {
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${nextTab}`);
   }
 
   return nextTab;
@@ -137,6 +141,30 @@ function setupDurationInputs(root = document) {
     input.dataset.durationReady = "true";
     input.addEventListener("change", () => normalizeDurationField(input));
     input.addEventListener("blur", () => normalizeDurationField(input));
+  });
+}
+
+function setupEventsPanel(root = document) {
+  root.querySelectorAll("[data-events-type]").forEach((select) => {
+    if (select.dataset.eventsReady === "true") return;
+    select.dataset.eventsReady = "true";
+    const help = select.closest(".field")?.querySelector("[data-events-type-help]");
+    const form = select.closest("form");
+    const winnerCount = form?.querySelector("[data-events-winner-count]");
+    const durationLabel = form?.querySelector("[data-events-duration-label]");
+    const update = () => {
+      const isLastMessage = select.value === "lastMessage" || select.value === "silence";
+      if (help) help.textContent = isLastMessage
+        ? "설정한 채널에서 지정 시간 동안 마지막 메시지를 보내지 않은 멤버 중 1명을 추첨합니다."
+        : "참가 버튼을 누른 참가자 중에서 이벤트 종료 후 당첨자를 추첨합니다.";
+      if (winnerCount) {
+        winnerCount.disabled = isLastMessage;
+        winnerCount.value = isLastMessage ? "1" : (winnerCount.value || "1");
+      }
+      if (durationLabel) durationLabel.textContent = isLastMessage ? "마지막 메시지 유지 시간" : "이벤트 기한";
+    };
+    select.addEventListener("change", update);
+    update();
   });
 }
 
@@ -342,6 +370,7 @@ function setupEmbedPanel(root = document) {
     componentInput.setSelectionRange(componentInput.value.length, componentInput.value.length);
     componentInput.dispatchEvent(new Event("input", { bubbles: true }));
   };
+
   form.querySelectorAll("[data-component-insert]").forEach((button) => {
     button.addEventListener("click", () => insertComponentSyntax(button.dataset.componentInsert || ""));
   });
@@ -477,6 +506,45 @@ function setupEmbedPanel(root = document) {
       sendButton.disabled = false;
     }
   });
+
+  root.querySelectorAll("[data-embed-template]").forEach((template) => {
+    const loadButton = template.querySelector("[data-embed-template-load]");
+    const renameButton = template.querySelector("[data-embed-template-rename]");
+    const renameInput = renameButton?.form?.querySelector('[name="templateName"]');
+    loadButton?.addEventListener("click", () => {
+      const setValue = (name, value) => {
+        const input = form.querySelector(`[name="${name}"]`);
+        if (!input) return;
+        input.value = value ?? "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      setValue("embedDestinationType", template.dataset.templateDestination || "channel");
+      setValue("embedScheduleIntervalMinutes", `${template.dataset.templateScheduleInterval || 60}분`);
+      setValue("embedTitle", template.dataset.templateTitle || "");
+      setValue("embedColor", template.dataset.templateColor || "#1a1d23");
+      setValue("embedComponentsBody", template.dataset.templateComponentsBody || "");
+      setValue("embedFooter", template.dataset.templateFooter || "");
+      const schedule = form.querySelector('[name="embedScheduleEnabled"]');
+      if (schedule) {
+        schedule.checked = template.dataset.templateScheduleEnabled === "true";
+        schedule.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      destinationSelect?.dispatchEvent(new Event("change", { bubbles: true }));
+      updatePreview();
+      form.scrollIntoView({ behavior: "smooth", block: "start" });
+      showToast(`${template.dataset.templateName || "템플릿"}을(를) 불러왔습니다.`);
+    });
+    renameButton?.addEventListener("click", (event) => {
+      const currentName = template.dataset.templateName || "";
+      const nextName = window.prompt("템플릿 이름을 입력하세요.", currentName);
+      if (nextName === null || !nextName.trim()) {
+        event.preventDefault();
+        return;
+      }
+      if (renameInput) renameInput.value = nextName.trim();
+    });
+  });
 }
 
 function setupNoticeDmEmbedPanel(root = document) {
@@ -486,6 +554,30 @@ function setupNoticeDmEmbedPanel(root = document) {
 
   const componentInput = form.querySelector('[name="noticeDmComponentsBody"]');
   const roleSelect = form.querySelector("[data-notice-dm-component-role]");
+  const modeSelect = form.querySelector("[data-notice-dm-mode]");
+  const messageField = form.querySelector("[data-notice-dm-message-field]");
+  const embedFields = form.querySelector("[data-notice-dm-embed-fields]");
+  const updateMode = () => {
+    const isMessage = modeSelect?.value === "message";
+    const setVisible = (element, visible) => {
+      if (!element) return;
+      element.hidden = !visible;
+      element.style.display = visible ? "" : "none";
+      element.setAttribute("aria-hidden", String(!visible));
+    };
+    setVisible(messageField, isMessage);
+    setVisible(embedFields, !isMessage);
+  };
+  const insertMentionToken = (targetName = "noticeDmComponentsBody") => {
+    const target = form.querySelector(`[name="${targetName}"]`) || componentInput;
+    if (!target) return;
+    const start = target.selectionStart ?? target.value.length;
+    const end = target.selectionEnd ?? start;
+    target.value = `${target.value.slice(0, start)}{user}${target.value.slice(end)}`;
+    target.focus();
+    target.setSelectionRange(start + 6, start + 6);
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+  };
   const insertComponentSyntax = (syntax) => {
     if (!componentInput) return;
     const current = componentInput.value.trimEnd();
@@ -498,10 +590,15 @@ function setupNoticeDmEmbedPanel(root = document) {
   form.querySelectorAll("[data-notice-dm-component-insert]").forEach((button) => {
     button.addEventListener("click", () => insertComponentSyntax(button.dataset.noticeDmComponentInsert || ""));
   });
+  form.querySelectorAll("[data-notice-dm-mention-insert]").forEach((button) => {
+    button.addEventListener("click", () => insertMentionToken(button.dataset.noticeDmMentionTarget || "noticeDmComponentsBody"));
+  });
   roleSelect?.addEventListener("change", () => {
     if (roleSelect.value) insertComponentSyntax(`@${roleSelect.value}`);
     roleSelect.value = "";
   });
+  modeSelect?.addEventListener("change", updateMode);
+  updateMode();
 }
 
 function setupChannelComboboxes(root = document) {
@@ -636,20 +733,68 @@ function setupShopPanel(root = document) {
     }
   });
   if (!list || !add) return;
-  const bindRemove = (row) => row.querySelector("[data-shop-remove-product]")?.addEventListener("click", () => row.remove());
+  const bindProductAccordion = (row) => {
+    const toggle = row.querySelector("[data-shop-product-toggle]");
+    const title = row.querySelector("[data-shop-product-title]");
+    const nameInput = row.querySelector('[name="productName"]');
+    if (title && nameInput && nameInput.dataset.titleReady !== "true") {
+      nameInput.dataset.titleReady = "true";
+      const updateTitle = () => { title.textContent = nameInput.value.trim() || "새 상품"; };
+      nameInput.addEventListener("input", updateTitle);
+      updateTitle();
+    }
+    if (!toggle || toggle.dataset.ready === "true") return;
+    toggle.dataset.ready = "true";
+    const update = () => {
+      const collapsed = row.classList.contains("is-collapsed");
+      toggle.textContent = collapsed ? "펼치기" : "접기";
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+    };
+    toggle.addEventListener("click", () => {
+      row.classList.toggle("is-collapsed");
+      update();
+    });
+    update();
+  };
+  const bindFixedStock = (row) => {
+    const toggle = row.querySelector("[data-shop-fixed-stock]");
+    const stockField = row.querySelector("[data-shop-stock-field]");
+    const field = row.querySelector(".shop-fixed-stock-field");
+    if (!toggle || !field || !stockField || toggle.dataset.ready === "true") return;
+    toggle.dataset.ready = "true";
+    const update = () => {
+      field.hidden = !toggle.checked;
+      stockField.hidden = toggle.checked;
+    };
+    toggle.addEventListener("change", update);
+    update();
+  };
+  const bindRemove = (row) => {
+    row.querySelector("[data-shop-remove-product]")?.addEventListener("click", () => row.remove());
+    bindProductAccordion(row);
+    bindFixedStock(row);
+  };
   list.querySelectorAll("[data-shop-product]").forEach(bindRemove);
   add.addEventListener("click", () => {
     const row = document.createElement("div");
     row.className = "shop-product-row";
     row.dataset.shopProduct = "";
-    row.innerHTML = `<input type="hidden" name="productId" value="" /><label class="field"><span>상품명</span><input name="productName" required /></label><label class="field"><span>가격</span><input type="number" min="0" name="productPrice" value="0" required /></label><label class="field full"><span>상품 설명</span><input name="productDescription" /></label><label class="field full"><span>재고 내용(한 줄당 1개)</span><textarea name="productDelivery" rows="5" required placeholder="재고 1\n재고 2\n재고 3"></textarea><small class="muted">줄바꿈마다 재고 1개로 저장되며 구매 시 하나씩 DM으로 전달됩니다.</small></label><label class="field toggle"><input type="checkbox" name="productEnabled" value="" checked /><span>판매 중</span></label><button class="ghost danger" type="button" data-shop-remove-product>삭제</button>`;
+    row.innerHTML = `<input type="hidden" name="productId" value="" /><div class="shop-product-head"><strong data-shop-product-title>새 상품</strong><div class="shop-product-head-actions"><button class="ghost shop-product-collapse" type="button" data-shop-product-toggle aria-expanded="true">접기</button><button class="ghost danger shop-action-button" type="button" data-shop-remove-product>삭제</button></div></div><label class="field"><span>상품명</span><input name="productName" required /></label><label class="field"><span>가격</span><input type="number" min="0" name="productPrice" value="0" required /></label><label class="field full"><span>상품 설명</span><input name="productDescription" /></label><label class="field full shop-stock-field" data-shop-stock-field><span>재고 내용(한 줄당 1개)</span><textarea name="productDelivery" rows="5" placeholder="재고 1\n재고 2\n재고 3"></textarea><small class="muted">구매 시 위에서부터 하나씩 DM으로 전달됩니다.</small></label><label class="field toggle full shop-fixed-stock-toggle"><input type="hidden" name="productFixedStock" value="off" /><input type="checkbox" name="productFixedStock" value="on" data-shop-fixed-stock /><span>고정 재고 사용</span></label><label class="field full shop-fixed-stock-field" hidden><span>고정 재고 내용</span><textarea name="productFixedStockContent" rows="4" placeholder="구매할 때마다 반복 지급할 내용을 입력하세요."></textarea><small class="muted">구매할 때마다 반복해서 DM으로 지급됩니다.</small></label><label class="field toggle"><input type="checkbox" name="productEnabled" value="" checked /><span>판매 중</span></label>`;
     list.append(row); bindRemove(row);
   });
 }
 
 function setupTabs() {
   const activeFromDom = normalizeTab(document.querySelector(".sidebar-tab.is-active")?.dataset.tab || defaultTab);
-  activateTab(activeFromDom);
+  const hashTab = decodeURIComponent(window.location.hash.slice(1));
+  activateTab(availableTabs.has(hashTab) ? hashTab : activeFromDom, { persist: false });
+
+  window.addEventListener("hashchange", () => {
+    const nextTab = decodeURIComponent(window.location.hash.slice(1));
+    if (availableTabs.has(nextTab)) {
+      activateTab(nextTab, { persist: false, scroll: true });
+    }
+  });
 
   sidebarTabs.forEach((button) => {
     button.addEventListener("click", () => {
@@ -688,6 +833,7 @@ function setupSearch() {
 
 window.initializeDashboardPanel = (root) => {
   setupDurationInputs(root);
+  setupEventsPanel(root);
   setupWelcomeComponentTools(root);
   setupPurchaseFeedbackVariableButtons(root);
   setupChannelComboboxes(root);

@@ -80,13 +80,13 @@ function buildTicketPreview() {
 
       visibleCards.forEach((card) => {
         const categoryLabel = card.querySelector('[data-ticket-category-label]')?.value || "새 카테고리";
-        const questionCount = card.querySelectorAll("[data-ticket-question]").length;
+        const categorySubtitle = card.querySelector('[data-ticket-category-subtitle]')?.value || "문의 내용을 선택하세요.";
 
         const row = document.createElement("div");
         row.className = "ticket-preview-category";
         row.innerHTML = `<strong></strong><span></span>`;
         row.querySelector("strong").textContent = categoryLabel;
-        row.querySelector("span").textContent = `${questionCount}개 질문`;
+        row.querySelector("span").textContent = categorySubtitle;
         categoriesBox.appendChild(row);
       });
     }
@@ -99,6 +99,7 @@ function buildTicketPreview() {
     const categories = [...form.querySelectorAll("[data-ticket-category]")].map((card) => ({
       id: card.querySelector("[data-ticket-category-id]")?.value?.trim() || "",
       label: card.querySelector("[data-ticket-category-label]")?.value?.trim() || "",
+      subtitle: card.querySelector("[data-ticket-category-subtitle]")?.value?.trim() || "",
       serverCategoryId: card.querySelector("select")?.value || "",
       questions: [...card.querySelectorAll("[data-ticket-question]")].map((row) => ({
         id: row.querySelector("[data-ticket-question-id]")?.value?.trim() || "",

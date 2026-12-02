@@ -10,18 +10,23 @@ function durationHours(value) {
   return Math.max(1, Math.min(720, Number(value) || 24));
 }
 
+function isLastMessageEvent(event) {
+  return event?.type === "lastMessage" || event?.type === "silence";
+}
+
 function eventPayload(event, ended = false) {
   const participants = Object.keys(event.participants || {}).length;
   const lines = [
     `상품: ${event.prizeName}`,
-    `참가자: ${participants}명`,
-    `추첨 인원: ${event.winnerCount}명`,
+    isLastMessageEvent(event) ? "조건: 설정 채널에서 지정 시간 동안 마지막 메시지를 보내지 않은 멤버" : `참가자: ${participants}명`,
+    `추첨 인원: ${isLastMessageEvent(event) ? 1 : event.winnerCount}명`,
     ended ? "상태: 이벤트 종료" : `마감: <t:${Math.floor(new Date(event.expiresAt).getTime() / 1000)}:R>`
   ];
   const container = new ContainerBuilder()
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${event.name}\n${event.description || ""}\n\n${lines.join("\n")}`))
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
-    .addActionRowComponents(eventComponents(event, ended)[0])
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+  if (!isLastMessageEvent(event)) container.addActionRowComponents(eventComponents(event, ended)[0]);
+  container
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent("Powered by VC-Service"));
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
@@ -58,13 +63,28 @@ export function createEventService(context, guildState) {
     if (!name || !prizeName || !prizeContent) throw new Error("이벤트 이름, 상품 이름, 상품 내용을 입력하세요.");
     const hours = durationHours(payload.durationHours ?? settings.events.durationHours);
     const event = {
-      id: randomUUID(), guildId, channelId: settings.events.channelId, messageId: "",
+      id: randomUUID(), guildId, type: isLastMessageEvent(settings.events) ? "lastMessage" : "button", channelId: settings.events.channelId, messageId: "",
       name: name.slice(0, 256), description: String(payload.description || settings.events.description || "").trim().slice(0, 4000), prizeName: String(payload.prizeName || settings.events.prizeName || "이벤트 상품").trim().slice(0, 256), prizeContent: String(payload.prizeContent || settings.events.prizeContent || "").trim().slice(0, 4000), winnerCount: Math.max(1, Math.min(100, Number(payload.winnerCount ?? settings.events.winnerCount) || 1)),
       durationHours: hours, expiresAt: new Date(Date.now() + hours * 3600000).toISOString(),
-      participants: {}, winners: [], ended: false, dmResults: {}, createdAt: new Date().toISOString(), createdBy: payload.createdBy || ""
+      participants: {}, messageAuthors: {}, winners: [], ended: false, dmResults: {}, createdAt: new Date().toISOString(), createdBy: payload.createdBy || ""
     };
     await guildState.patch(guildId, (state) => { state.events ??= {}; state.events[event.id] = event; return event; });
     return event;
+  }
+
+  async function recordMessage(message) {
+    if (!message.guild || message.author?.bot || !message.channelId) return false;
+    const events = await list(message.guild.id);
+    const active = events.filter((event) => isLastMessageEvent(event) && !event.ended && event.channelId === message.channelId && new Date(event.expiresAt) > new Date());
+    if (!active.length) return false;
+    await guildState.patch(message.guild.id, (state) => {
+      for (const event of active) {
+        state.events[event.id].messageAuthors ??= {};
+        state.events[event.id].messageAuthors[message.author.id] = { tag: message.author.tag, sentAt: new Date().toISOString() };
+      }
+      return state.events;
+    });
+    return true;
   }
 
   async function publish(guildId) {
@@ -107,13 +127,22 @@ export function createEventService(context, guildState) {
     try {
       const event = await get(guildId, eventId);
     if (!event || event.ended || new Date(event.expiresAt) > new Date()) return false;
-    const ids = Object.keys(event.participants || {});
+    let ids = Object.keys(event.participants || {});
+    if (isLastMessageEvent(event)) {
+      const guild = await context.client.guilds.fetch(guildId).catch(() => null);
+      if (guild) {
+        await guild.members.fetch().catch(() => null);
+        ids = guild.members.cache.filter((member) => !member.user.bot && !event.messageAuthors?.[member.id]).map((member) => member.id);
+      } else {
+        ids = [];
+      }
+    }
     const shuffled = [...ids];
     for (let index = shuffled.length - 1; index > 0; index -= 1) {
       const randomIndex = Math.floor(Math.random() * (index + 1));
       [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
     }
-    const winners = shuffled.slice(0, Math.min(event.winnerCount, shuffled.length));
+    const winners = shuffled.slice(0, Math.min(isLastMessageEvent(event) ? 1 : event.winnerCount, shuffled.length));
     await guildState.patch(guildId, (state) => { state.events[eventId].ended = true; state.events[eventId].winners = winners; return state.events[eventId]; });
     const guild = await context.client.guilds.fetch(guildId).catch(() => null);
     const channel = guild && (channelFor(guild, event.channelId) || await guild.channels.fetch(event.channelId).catch(() => null));
@@ -142,5 +171,5 @@ export function createEventService(context, guildState) {
     }
   }
 
-  return { get, list, create, publish, participate, finish, processExpirations, eventPayload, eventComponents };
+  return { get, list, create, publish, participate, finish, processExpirations, recordMessage, eventPayload, eventComponents };
 }

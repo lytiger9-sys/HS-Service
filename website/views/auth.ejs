@@ -1,5 +1,5 @@
 <%- include('partials/head', { title: `${botName} 로그인` }) %>
-<body class="status-page auth-page">
+<body class="status-page auth-page" data-site-toast-message="<%= message || '' %>">
   <main class="status-shell">
     <section class="status-card">
       <p class="eyebrow">Discord OAuth</p>
@@ -8,10 +8,6 @@
         <%= guildName %>의 관리자 계정만 대시보드에 접근할 수 있습니다.
         Discord 계정으로 인증하면 봇이 권한을 다시 확인합니다.
       </p>
-
-      <% if (message) { %>
-        <div class="flash"><%= message %></div>
-      <% } %>
 
       <div class="auth-badges">
         <span class="auth-badge">Discord 계정 인증</span>

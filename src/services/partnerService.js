@@ -80,7 +80,7 @@ function bannerComponents(settings, details = null) {
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${settings.embedTitle || "상단 배너"}\n${settings.embedDescription || "상단 배너 안내"}`))
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true));
   if (details) {
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**서버명:** ${details.serverName}\n**서버 링크:** ${details.serverLink}\n**홍보 웹훅:** ${details.promoWebhook}`));
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**홍보 채널명:** ${details.serverName}\n**홍보 웹훅:** ${details.promoWebhook}`));
   } else {
     container
       .addTextDisplayComponents(new TextDisplayBuilder().setContent("상단배너 라이선스를 받은 서버 관리자는 아래 버튼을 눌러 서버 정보를 등록하세요."))

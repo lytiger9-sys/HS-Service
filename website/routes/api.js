@@ -1,4 +1,5 @@
 import express from "express";
+import crypto from "node:crypto";
 import { getAccessMessage, resolveRequestAccess, resolveRequestAdministrator } from "../lib/dashboardAccess.js";
 import { parseTicketSettingsBody } from "../../src/shared/ticket.js";
 import { canUseFeature, featureDeniedMessage, planAllowsFeatureToggle, planHasFeature } from "../../src/shared/planAccess.js";
@@ -121,13 +122,33 @@ export function sectionPayload(section, body) {
   }
 
   if (section === "staff") {
+    const autoSchedules = {};
+    Object.keys(body)
+      .filter((key) => key.startsWith("staffAutoEnabled_"))
+      .forEach((key) => {
+        const userId = key.slice("staffAutoEnabled_".length);
+        if (!/^\d{15,22}$/.test(userId)) return;
+        const clockIn = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(body[`staffAutoClockIn_${userId}`] || ""))
+          ? String(body[`staffAutoClockIn_${userId}`])
+          : "";
+        const clockOut = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(body[`staffAutoClockOut_${userId}`] || ""))
+          ? String(body[`staffAutoClockOut_${userId}`])
+          : "";
+        autoSchedules[userId] = {
+          enabled: readBoolean(body[key]),
+          clockIn,
+          clockOut
+        };
+      });
+
     return {
       staff: {
         enabled: readOptionalBoolean(body.staffEnabled),
         channelId: readDiscordId(body.staffChannelId),
         embedTitle: readText(body.staffEmbedTitle, defaults.staff.embedTitle, 256),
         embedDescription: readText(body.staffEmbedDescription, defaults.staff.embedDescription, 4000),
-        buttonLabel: readText(body.staffButtonLabel, defaults.staff.buttonLabel, 80)
+        buttonLabel: readText(body.staffButtonLabel, defaults.staff.buttonLabel, 80),
+        autoSchedules
       }
     };
   }
@@ -212,7 +233,14 @@ export function sectionPayload(section, body) {
         enabled: readOptionalBoolean(body.pollsEnabled),
         resultVisibility: body.pollResultVisibility === "private" ? "private" : "public",
         expirationDays: readDuration(body.pollExpirationDays, defaults.polls.expirationDays, { defaultUnit: "days", storageUnit: "days", minMinutes: 1440, maxMinutes: 365 * 1440, fieldLabel: "투표 만료 기간" }),
-        voteLogChannelId: readDiscordId(body.pollVoteLogChannelId)
+        voteLogChannelId: readDiscordId(body.pollVoteLogChannelId),
+        draft: {
+          channelId: readDiscordId(body.pollChannelId),
+          question: readText(body.pollQuestion, "", 120),
+          description: readText(body.pollDescription, "", 1200),
+          options: splitLines(body.pollOptions, 10, 120),
+          freeTextEnabled: readBoolean(body.pollFreeText)
+        }
       }
     };
   }
@@ -273,17 +301,17 @@ export function sectionPayload(section, body) {
     return {
       noticeDm: {
         enabled: readOptionalBoolean(body.noticeDmEnabled),
-        mode: "components",
+        mode: body.noticeDmMode === "message" ? "message" : "components",
+        message: readText(body.noticeDmMessage, defaults.noticeDm.message, 4000),
         title: readText(body.noticeDmTitle, defaults.noticeDm.title, 256),
         description: readText(body.noticeDmComponentsBody, defaults.noticeDm.description, 4000),
         color: /^#[0-9a-f]{6}$/i.test(body.noticeDmColor || "") ? body.noticeDmColor : defaults.noticeDm.color,
         footer: readText(body.noticeDmFooter, defaults.noticeDm.footer, 2048),
         authorName: readText(body.noticeDmAuthorName, defaults.noticeDm.authorName, 256),
+        authorUrl: readText(body.noticeDmAuthorUrl, defaults.noticeDm.authorUrl, 500),
         thumbnailUrl: readText(body.noticeDmThumbnailUrl, defaults.noticeDm.thumbnailUrl, 500),
         imageUrl: readText(body.noticeDmImageUrl, defaults.noticeDm.imageUrl, 500),
         componentsBody: readText(body.noticeDmComponentsBody, defaults.noticeDm.componentsBody, 8000),
-        mentionEveryone: readBoolean(body.noticeDmMentionEveryone),
-        mentionHere: readBoolean(body.noticeDmMentionHere),
         mentionRoleIds: splitLines(body.noticeDmMentionRoleIds, 20, 22).filter((id) => /^\d{15,22}$/.test(id)),
         updatedAt: new Date().toISOString()
       }
@@ -293,12 +321,13 @@ export function sectionPayload(section, body) {
     return {
       events: {
         enabled: readOptionalBoolean(body.eventsEnabled),
+          type: ["silence", "lastMessage"].includes(body.eventsType) ? "lastMessage" : "button",
         channelId: readDiscordId(body.eventsChannelId),
         name: readText(body.eventsName, defaults.events.name, 256),
         description: readText(body.eventsDescription, defaults.events.description, 4000),
         prizeName: readText(body.eventsPrizeName, defaults.events.prizeName, 256),
         prizeContent: readText(body.eventsPrizeContent, defaults.events.prizeContent, 4000),
-        winnerCount: readNumber(body.eventsWinnerCount, defaults.events.winnerCount, 1, 100),
+          winnerCount: body.eventsType === "lastMessage" || body.eventsType === "silence" ? 1 : readNumber(body.eventsWinnerCount, defaults.events.winnerCount, 1, 100),
         durationHours: readDuration(body.eventsDurationHours, defaults.events.durationHours, { defaultUnit: "hours", storageUnit: "hours", minMinutes: 60, maxMinutes: 720 * 60, fieldLabel: "이벤트 기한" })
       }
     };
@@ -337,6 +366,58 @@ export function sectionPayload(section, body) {
 export function createApiRouter(context) {
   const router = express.Router();
 
+  router.post("/:guildId/settings/staff-schedule", async (req, res, next) => {
+    try {
+      const { guildId } = req.params;
+      const access = await resolveRequestAdministrator(context, req, guildId);
+      if (!access.allowed) return res.status(403).send("서버 관리자만 자동 출퇴근을 설정할 수 있습니다.");
+      const featureAccess = await requireFeature(context, guildId, "administrators");
+      if (!featureAccess.allowed) return res.status(403).send(featureAccess.message);
+      const userId = readDiscordId(req.body.staffUserId);
+      if (!userId) return res.status(400).send("관리자 계정을 찾을 수 없습니다.");
+      const clockIn = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(req.body.staffAutoClockIn || "")) ? String(req.body.staffAutoClockIn) : "";
+      const clockOut = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(req.body.staffAutoClockOut || "")) ? String(req.body.staffAutoClockOut) : "";
+      await context.services.settings.updateSettings(guildId, {
+        staff: {
+          autoSchedules: {
+            [userId]: {
+              enabled: readBoolean(req.body.staffAutoEnabled),
+              clockIn,
+              clockOut
+            }
+          }
+        }
+      });
+      return saveResponse(res, req, { section: "staff", message: "관리자별 자동 출퇴근 설정을 저장했습니다." });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.post("/:guildId/settings/staff-schedules", async (req, res, next) => {
+    try {
+      const { guildId } = req.params;
+      const access = await resolveRequestAdministrator(context, req, guildId);
+      if (!access.allowed) return res.status(403).send("서버 관리자만 자동 출퇴근을 설정할 수 있습니다.");
+      const featureAccess = await requireFeature(context, guildId, "administrators");
+      if (!featureAccess.allowed) return res.status(403).send(featureAccess.message);
+      const autoSchedules = {};
+      Object.keys(req.body)
+        .filter((key) => key.startsWith("staffAutoEnabled_"))
+        .forEach((key) => {
+          const userId = key.slice("staffAutoEnabled_".length);
+          if (!/^\d{15,22}$/.test(userId)) return;
+          const clockIn = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(req.body[`staffAutoClockIn_${userId}`] || "")) ? String(req.body[`staffAutoClockIn_${userId}`]) : "";
+          const clockOut = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(req.body[`staffAutoClockOut_${userId}`] || "")) ? String(req.body[`staffAutoClockOut_${userId}`]) : "";
+          autoSchedules[userId] = { enabled: readBoolean(req.body[key]), clockIn, clockOut };
+        });
+      await context.services.settings.updateSettings(guildId, { staff: { autoSchedules } });
+      return saveResponse(res, req, { section: "staff", message: "관리자 자동 출퇴근 설정을 저장했습니다." });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   router.post("/:guildId/settings/:section", async (req, res, next) => {
     try {
       const { guildId, section } = req.params;
@@ -371,9 +452,6 @@ export function createApiRouter(context) {
         await context.services.staff.syncStaffBoard(guildId).catch(() => null);
       }
 
-      if (section === "ticket") {
-        await context.services.tickets.syncBoard(guildId).catch(() => null);
-      }
       if (section === "partner") {
         await context.services.partners.syncConditionsMessage(guildId).catch(() => null);
         await context.services.partners.syncBannerMessage(guildId).catch(() => null);
@@ -383,6 +461,106 @@ export function createApiRouter(context) {
 
     } catch (error) {
       next(error);
+    }
+  });
+
+  router.post("/:guildId/embed/templates", async (req, res, next) => {
+    try {
+      const { guildId } = req.params;
+      const access = await resolveRequestAdministrator(context, req, guildId);
+      if (!access.allowed) return res.status(403).send("서버 관리자만 임베드 템플릿을 관리할 수 있습니다.");
+      const featureAccess = await requireFeature(context, guildId, "embed");
+      if (!featureAccess.allowed) return res.status(403).send(featureAccess.message);
+      const name = readText(req.body.embedTemplateName, "새 임베드 템플릿", 80);
+      const settings = await context.services.settings.getSettings(guildId);
+      const currentTemplates = Array.isArray(settings.embed?.templates) ? settings.embed.templates : [];
+      const template = {
+        id: crypto.randomUUID(),
+        name,
+        destinationType: req.body.embedDestinationType === "webhook" ? "webhook" : "channel",
+        scheduleEnabled: readBoolean(req.body.embedScheduleEnabled),
+        scheduleIntervalMinutes: readDuration(req.body.embedScheduleIntervalMinutes, "60분", { defaultUnit: "days", storageUnit: "minutes", minMinutes: 1, maxMinutes: 10080, fieldLabel: "자동 전송 주기" }),
+        title: readText(req.body.embedTitle, "", 256),
+        color: /^#[0-9a-f]{6}$/i.test(req.body.embedColor || "") ? req.body.embedColor : "#1a1d23",
+        componentsBody: readText(req.body.embedComponentsBody, "", 8000),
+        footer: readText(req.body.embedFooter, "", 2048)
+      };
+      await context.services.settings.updateSettings(guildId, { embed: { templates: [template, ...currentTemplates].slice(0, 50) } });
+      return wantsJson(req)
+        ? res.json({ ok: true, message: "임베드 템플릿을 저장했습니다.", partialUrl: `/?section=embed`, partialTargets: ["embed"] })
+        : res.redirect("/?section=embed");
+    } catch (error) {
+      return wantsJson(req) ? res.status(400).json({ ok: false, message: error.message || "임베드 템플릿 저장에 실패했습니다." }) : next(error);
+    }
+  });
+
+  router.post("/:guildId/embed/templates/:templateId/rename", async (req, res, next) => {
+    try {
+      const { guildId, templateId } = req.params;
+      const access = await resolveRequestAdministrator(context, req, guildId);
+      if (!access.allowed) return res.status(403).send("서버 관리자만 임베드 템플릿을 관리할 수 있습니다.");
+      const featureAccess = await requireFeature(context, guildId, "embed");
+      if (!featureAccess.allowed) return res.status(403).send(featureAccess.message);
+      const settings = await context.services.settings.getSettings(guildId);
+      const templates = Array.isArray(settings.embed?.templates) ? settings.embed.templates : [];
+      const template = templates.find((entry) => String(entry.id) === String(templateId));
+      if (!template) return res.status(404).json({ ok: false, message: "템플릿을 찾을 수 없습니다." });
+      template.name = readText(req.body.templateName, template.name, 80);
+      await context.services.settings.updateSettings(guildId, { embed: { templates } });
+      return wantsJson(req) ? res.json({ ok: true, message: "템플릿 이름을 변경했습니다.", partialUrl: "/?section=embed", partialTargets: ["embed"] }) : res.redirect("/?section=embed");
+    } catch (error) {
+      return wantsJson(req) ? res.status(400).json({ ok: false, message: error.message || "템플릿 이름 변경에 실패했습니다." }) : next(error);
+    }
+  });
+
+  router.post("/:guildId/embed/templates/:templateId/delete", async (req, res, next) => {
+    try {
+      const { guildId, templateId } = req.params;
+      const access = await resolveRequestAdministrator(context, req, guildId);
+      if (!access.allowed) return res.status(403).send("서버 관리자만 임베드 템플릿을 관리할 수 있습니다.");
+      const featureAccess = await requireFeature(context, guildId, "embed");
+      if (!featureAccess.allowed) return res.status(403).send(featureAccess.message);
+      const settings = await context.services.settings.getSettings(guildId);
+      const templates = (Array.isArray(settings.embed?.templates) ? settings.embed.templates : []).filter((entry) => String(entry.id) !== String(templateId));
+      await context.services.settings.updateSettings(guildId, { embed: { templates } });
+      return wantsJson(req) ? res.json({ ok: true, message: "임베드 템플릿을 삭제했습니다.", partialUrl: "/?section=embed", partialTargets: ["embed"] }) : res.redirect("/?section=embed");
+    } catch (error) {
+      return wantsJson(req) ? res.status(400).json({ ok: false, message: error.message || "임베드 템플릿 삭제에 실패했습니다." }) : next(error);
+    }
+  });
+
+  router.post("/:guildId/nickname/apply", async (req, res, next) => {
+    try {
+      const { guildId } = req.params;
+      const access = await resolveRequestAdministrator(context, req, guildId);
+      if (!access.allowed) return res.status(403).send("서버 관리자만 닉네임을 적용할 수 있습니다.");
+      const featureAccess = await requireFeature(context, guildId, "nickname");
+      if (!featureAccess.allowed) return res.status(403).send(featureAccess.message);
+      const payload = sectionPayload("nickname", req.body);
+      await context.services.settings.updateSettings(guildId, payload);
+      const settings = await context.services.settings.getSettings(guildId);
+      const changed = await context.services.nicknames.applyAllNicknames(access.guild, settings);
+      return wantsJson(req)
+        ? res.json({ ok: true, message: `닉네임 규칙을 적용했습니다. ${changed}명의 닉네임을 변경했습니다.` })
+        : res.redirect("/?section=nickname&saved=1");
+    } catch (error) {
+      return wantsJson(req) ? res.status(400).json({ ok: false, message: error.message || "닉네임 적용에 실패했습니다." }) : next(error);
+    }
+  });
+
+  router.post("/:guildId/nickname/cancel", async (req, res, next) => {
+    try {
+      const { guildId } = req.params;
+      const access = await resolveRequestAdministrator(context, req, guildId);
+      if (!access.allowed) return res.status(403).send("서버 관리자만 닉네임 적용을 취소할 수 있습니다.");
+      const featureAccess = await requireFeature(context, guildId, "nickname");
+      if (!featureAccess.allowed) return res.status(403).send(featureAccess.message);
+      const changed = await context.services.nicknames.restoreNicknames(access.guild);
+      return wantsJson(req)
+        ? res.json({ ok: true, message: `닉네임 적용을 취소했습니다. ${changed}명의 닉네임을 복구했습니다.` })
+        : res.redirect("/?section=nickname&saved=1");
+    } catch (error) {
+      return wantsJson(req) ? res.status(400).json({ ok: false, message: error.message || "닉네임 적용 취소에 실패했습니다." }) : next(error);
     }
   });
 
@@ -422,6 +600,22 @@ export function createApiRouter(context) {
     }
   });
 
+  router.post("/:guildId/notice-dm/send", async (req, res) => {
+    try {
+      const { guildId } = req.params;
+      const access = await resolveRequestAdministrator(context, req, guildId);
+      if (!access.allowed) return res.status(403).json({ ok: false, message: "서버 관리자만 공지 DM을 보낼 수 있습니다." });
+      const featureAccess = await requireFeature(context, guildId, "noticeDm");
+      if (!featureAccess.allowed) return res.status(403).json({ ok: false, message: featureAccess.message });
+      const settings = await context.services.settings.getSettings(guildId);
+      if (settings.noticeDm?.enabled === false) return res.status(400).json({ ok: false, message: "공지 DM 기능이 현재 비활성화되어 있습니다." });
+      await context.services.noticeDm.send({ guild: access.guild, token: req.body.noticeDmToken, settings: settings.noticeDm || {} });
+      return res.json({ ok: true, message: "공지 DM 전송을 시작했습니다. 토큰은 저장되지 않습니다." });
+    } catch (error) {
+      return res.status(400).json({ ok: false, message: error.message || "공지 DM 전송을 시작하지 못했습니다." });
+    }
+  });
+
   router.post("/:guildId/shop/products", async (req, res, next) => {
     try {
       const { guildId } = req.params;
@@ -434,8 +628,10 @@ export function createApiRouter(context) {
       const prices = Array.isArray(req.body.productPrice) ? req.body.productPrice : [req.body.productPrice].filter(Boolean);
       const descriptions = Array.isArray(req.body.productDescription) ? req.body.productDescription : [req.body.productDescription].filter(Boolean);
       const deliveries = Array.isArray(req.body.productDelivery) ? req.body.productDelivery : [req.body.productDelivery].filter(Boolean);
+      const fixedStockFlags = Array.isArray(req.body.productFixedStock) ? req.body.productFixedStock : [req.body.productFixedStock].filter(Boolean);
+      const fixedStockContents = Array.isArray(req.body.productFixedStockContent) ? req.body.productFixedStockContent : [req.body.productFixedStockContent].filter(Boolean);
       const enabledIds = new Set(Array.isArray(req.body.productEnabled) ? req.body.productEnabled : [req.body.productEnabled].filter(Boolean));
-      const products = names.map((name, index) => ({ id: ids[index] || "", name, price: prices[index], description: descriptions[index] || "", delivery: deliveries[index] || "", enabled: enabledIds.has(ids[index]) || !ids[index] }));
+      const products = names.map((name, index) => ({ id: ids[index] || "", name, price: prices[index], description: descriptions[index] || "", delivery: deliveries[index] || "", fixedStock: fixedStockFlags[index] === "on", fixedStockContent: fixedStockContents[index] || "", enabled: enabledIds.has(ids[index]) || !ids[index] }));
       await context.services.shop.saveProducts(guildId, products);
       return wantsJson(req) ? res.json({ ok: true }) : res.redirect("/?section=shop");
     } catch (error) { next(error); }
@@ -572,6 +768,10 @@ export function createApiRouter(context) {
       }
       const featureAccess = await requireFeature(context, guildId, "ticket");
       if (!featureAccess.allowed) return res.status(403).send(featureAccess.message);
+
+      const payload = sectionPayload("ticket", req.body);
+      if (!payload?.ticket) return res.status(400).json({ ok: false, message: "티켓 설정을 저장할 수 없습니다." });
+      await context.services.settings.updateSettings(guildId, payload);
 
       const message = await context.services.tickets.syncBoard(guildId);
       if (!message) {

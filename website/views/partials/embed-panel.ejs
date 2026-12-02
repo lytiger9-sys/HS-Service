@@ -11,7 +11,7 @@
         <span>임베드 기능 활성화</span>
       </label>
     </div>
-    <form class="settings-form" id="embed-settings-form" method="post" action="/guild/<%= guild.id %>/settings/embed" data-embed-form>
+    <form class="settings-form" id="embed-settings-form" method="post" action="/guild/<%= guild.id %>/settings/embed" data-embed-form data-toast-form="true">
       <div class="form-grid">
         <div class="field full">
           <span>전송 형식</span>
@@ -95,6 +95,53 @@
         <button class="primary" type="submit">설정 저장</button>
         <button class="ghost" type="button" data-embed-send data-send-url="/guild/<%= guild.id %>/embed/send">지금 전송</button>
       </div>
+      <div class="embed-template-save">
+        <label class="field">
+          <span>템플릿 이름</span>
+          <input type="text" name="embedTemplateName" maxlength="80" placeholder="예: 주간 공지" />
+        </label>
+        <button class="ghost" type="submit" formaction="/api/<%= guild.id %>/embed/templates" formmethod="post">템플릿으로 저장</button>
+      </div>
     </form>
+  </article>
+
+  <article class="card section-panel embed-template-card">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Embed Templates</p>
+        <h3>템플릿 목록</h3>
+        <p class="muted">템플릿을 불러와 상단 편집 카드에서 수정할 수 있습니다.</p>
+      </div>
+      <span class="muted"><%= (settings.embed.templates || []).length %>개</span>
+    </div>
+    <div class="embed-template-list" data-embed-template-list>
+      <% if (!(settings.embed.templates || []).length) { %>
+        <p class="empty-state">저장된 임베드 템플릿이 없습니다.</p>
+      <% } %>
+      <% (settings.embed.templates || []).forEach((template) => { %>
+        <article class="embed-template-item" data-embed-template
+          data-template-id="<%= template.id %>"
+          data-template-name="<%= template.name %>"
+          data-template-destination="<%= template.destinationType || 'channel' %>"
+          data-template-schedule-enabled="<%= template.scheduleEnabled ? 'true' : 'false' %>"
+          data-template-schedule-interval="<%= template.scheduleIntervalMinutes || 60 %>"
+          data-template-title="<%= template.title || '' %>"
+          data-template-color="<%= template.color || '#1a1d23' %>"
+          data-template-components-body="<%= template.componentsBody || '' %>"
+          data-template-footer="<%= template.footer || '' %>">
+          <div class="embed-template-copy"><strong><%= template.name %></strong><span><%= template.destinationType === 'webhook' ? '웹훅' : '채널' %> · <%= template.scheduleEnabled ? '자동 전송 켜짐' : '자동 전송 꺼짐' %></span></div>
+          <div class="embed-template-actions">
+            <button class="ghost" type="button" data-embed-template-load>불러오기</button>
+            <form method="post" action="/api/<%= guild.id %>/embed/templates/<%= template.id %>/rename" data-toast-form="true">
+              <input type="hidden" name="templateName" value="<%= template.name %>" />
+              <button class="ghost" type="submit" data-embed-template-rename>이름 변경</button>
+            </form>
+            <form method="post" action="/api/<%= guild.id %>/embed/templates/<%= template.id %>/delete" data-toast-form="true" data-confirm-reset="true" data-confirm-message="이 임베드 템플릿을 삭제할까요?">
+              <button class="ghost danger" type="submit">삭제</button>
+            </form>
+          </div>
+        </article>
+      <% }) %>
+    </div>
   </article>
 </section>

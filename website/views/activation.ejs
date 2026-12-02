@@ -1,5 +1,5 @@
 <%- include('partials/head', { title }) %>
-<body class="license-auth-page activation-page">
+<body class="license-auth-page activation-page" data-site-toast-message="<%= message || '' %>">
   <main class="license-auth-shell activation-shell">
     <section class="license-auth-card activation-card">
       <nav class="activation-quick-links" aria-label="빠른 이동">
@@ -26,10 +26,6 @@
           </div>
           <a class="activation-profile-logout" href="/auth/logout">로그아웃</a>
         </div>
-      <% } %>
-
-      <% if (message) { %>
-        <p class="license-notice license-notice-danger"><%= message %></p>
       <% } %>
 
       <% const registeredManagedGuilds = (managedGuilds || []).filter((managedGuild) => managedGuild.botPresent && managedGuild.licenseActive); %>

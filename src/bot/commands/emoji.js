@@ -78,7 +78,7 @@ export function buildEmojiListPayload(emojis, page = 0, userId) {
   const totalPages = Math.max(1, Math.ceil(emojis.length / EMOJI_LIST_PAGE_SIZE));
   const currentPage = Math.min(Math.max(Number(page) || 0, 0), totalPages - 1);
   const pageItems = emojis.slice(currentPage * EMOJI_LIST_PAGE_SIZE, (currentPage + 1) * EMOJI_LIST_PAGE_SIZE);
-  const lines = pageItems.map((emoji) => `${emoji} ${emoji.name}`);
+  const lines = pageItems.map((emoji) => `${emoji.toString()} **${emoji.name}**`);
   const components = [];
   if (totalPages > 1) {
     components.push(new ActionRowBuilder().addComponents(

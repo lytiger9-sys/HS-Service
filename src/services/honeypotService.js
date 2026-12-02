@@ -82,12 +82,61 @@ export function createHoneypotService(context, guildState) {
     return true;
   }
 
-  async function deleteRecentMessages(channel, limit = 100) {
-    const messages = await channel.messages.fetch({ limit }).catch(() => null);
-    if (!messages?.size) return 0;
-    const deletable = messages.filter((entry) => Date.now() - entry.createdTimestamp < 14 * 24 * 60 * 60 * 1000);
-    const deleted = await channel.bulkDelete(deletable, true).catch(() => null);
-    return deleted?.size || 0;
+  async function deleteRecentMessages(channel, authorId, cutoff) {
+    let before;
+    let deletedCount = 0;
+
+    while (true) {
+      const messages = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) }).catch(() => null);
+      if (!messages?.size) break;
+
+      const deletable = messages.filter((entry) => entry.author?.id === authorId && entry.createdTimestamp >= cutoff);
+      if (deletable.size) {
+        const deleted = await channel.bulkDelete(deletable, true).catch(() => null);
+        deletedCount += deleted?.size || 0;
+      }
+
+      const oldest = messages.last();
+      if (!oldest || oldest.createdTimestamp < cutoff || messages.size < 100) break;
+      before = oldest.id;
+    }
+
+    return deletedCount;
+  }
+
+  async function collectTextChannelsAndThreads(guild) {
+    const channels = await guild.channels.fetch().catch(() => guild.channels.cache);
+    const targets = new Map();
+
+    for (const channel of channels.values()) {
+      if (!channel?.isTextBased?.() || !channel.messages?.fetch) continue;
+      targets.set(channel.id, channel);
+
+      if (!channel.threads?.fetchActive) continue;
+      const active = await channel.threads.fetchActive().catch(() => null);
+      for (const thread of active?.threads?.values?.() || []) {
+        if (thread?.messages?.fetch) targets.set(thread.id, thread);
+      }
+
+      for (const type of ["public", "private"]) {
+        const archived = await channel.threads.fetchArchived({ type, limit: 100 }).catch(() => null);
+        for (const thread of archived?.threads?.values?.() || []) {
+          if (thread?.messages?.fetch) targets.set(thread.id, thread);
+        }
+      }
+    }
+
+    return [...targets.values()];
+  }
+
+  async function deleteUserRecentMessages(guild, authorId) {
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    const channels = await collectTextChannelsAndThreads(guild);
+    let deletedCount = 0;
+    for (const channel of channels) {
+      deletedCount += await deleteRecentMessages(channel, authorId, cutoff);
+    }
+    return deletedCount;
   }
 
   async function syncStatusMessage(guildId) {
@@ -149,8 +198,12 @@ export function createHoneypotService(context, guildState) {
       return false;
     }
 
-    await deleteRecentMessages(message.channel);
     const action = settings.action === "ban" ? "ban" : "kick";
+    if (action === "ban") {
+      await deleteUserRecentMessages(message.guild, member.id).catch(() => 0);
+    } else {
+      await deleteRecentMessages(message.channel, member.id, Date.now() - 24 * 60 * 60 * 1000).catch(() => 0);
+    }
     const punished = action === "ban"
       ? await member.ban({ reason: "honeypot violation" }).then(() => true).catch(() => false)
       : await member.kick("honeypot violation").then(() => true).catch(() => false);

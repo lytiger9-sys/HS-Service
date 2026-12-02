@@ -68,7 +68,7 @@ function saveSession(req) {
 }
 
 function renderLogin(res, context, message = "") {
-  return res.render("license-login", {
+  return res.type("html").render("license-login", {
     title: "라이선스 관리자 로그인",
     botName: context.config.botName,
     configured: isLicenseAdminConfigured(context.config),
@@ -76,10 +76,40 @@ function renderLogin(res, context, message = "") {
   });
 }
 
+async function getBotServerEntries(context) {
+  const guilds = await context.client.guilds.fetch();
+  const entries = await Promise.all([...guilds.values()]
+    .filter((guild) => String(guild.id) !== String(context.config.allowedGuildId))
+    .map(async (guild) => {
+      const license = await context.services.licenses.getActiveByGuild(guild.id).catch(() => null);
+      return {
+        id: String(guild.id),
+        name: guild.name || "이름 없는 서버",
+        iconUrl: typeof guild.iconURL === "function"
+          ? guild.iconURL({ size: 128 }) || "https://cdn.discordapp.com/embed/avatars/0.png"
+          : "https://cdn.discordapp.com/embed/avatars/0.png",
+        license
+      };
+    }));
+
+  return entries
+    .sort((left, right) => String(left.name).localeCompare(String(right.name), "ko"))
+}
+
 export function createLicenseRouter(context) {
   const router = express.Router();
 
-  router.get(["/", "/login"], (req, res) => {
+  router.get("/", async (req, res, next) => {
+    try {
+      clearLicenseAdmin(req);
+      await saveSession(req);
+      return renderLogin(res, context);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.get("/login", (req, res) => {
     if (isLicenseAdmin(req)) return res.redirect("/license/dashboard");
     return renderLogin(res, context);
   });
@@ -89,11 +119,17 @@ export function createLicenseRouter(context) {
       const id = String(req.body.licenseAdminId || "").trim();
       const password = String(req.body.licenseAdminPassword || "");
       if (!verifyLicenseAdmin(context.config, id, password)) {
+        if (wantsJson(req)) {
+          return res.status(401).json({ ok: false, message: "아이디 또는 비밀번호가 올바르지 않습니다." });
+        }
         return renderLogin(res, context, "아이디 또는 비밀번호가 올바르지 않습니다.");
       }
       await regenerateSession(req);
       markLicenseAdmin(req);
       await saveSession(req);
+      if (wantsJson(req)) {
+        return res.json({ ok: true, message: "로그인되었습니다.", redirect: "/license/dashboard" });
+      }
       return res.redirect("/license/dashboard");
     } catch (error) {
       return next(error);
@@ -135,7 +171,7 @@ export function createLicenseRouter(context) {
       const rows = licenses.map((license) => ({
         "라이선스 키": license.key || `VC-••••-••••-${license.keyLast4 || ""}`,
         "플랜": license.plan || "-",
-        "사용 기간(일)": license.durationDays || 0,
+        "사용 기간(일)": Number(license.durationDays) === 0 ? "영구" : license.durationDays || 0,
         "상태": license.status || "-",
         "연결 서버 ID": license.assignedGuildId || "-",
         "발급일": license.createdAt ? licenseDate(license.createdAt) : "-",
@@ -158,11 +194,12 @@ export function createLicenseRouter(context) {
   router.get("/dashboard", async (req, res, next) => {
     try {
       const allLicenses = await context.services.licenses.list();
+      const serverEntries = await getBotServerEntries(context);
       const filters = normalizeLicenseFilters(req.query);
       const licenses = filterLicenses(allLicenses.filter((license) => license.kind !== "banner"), filters);
       const control = await context.services.adminControl.get();
       const featureControls = Object.entries(PLAN_TAB_LABELS).filter(([id]) => id !== "overview").map(([id, label]) => ({ id, label, banned: toBoolean(control.featureBans?.[id]) }));
-      return res.render("license-dashboard", {
+      return res.type("html").render("license-dashboard", {
         title: "라이선스 관리",
         botName: context.config.botName,
         licenses,
@@ -171,10 +208,45 @@ export function createLicenseRouter(context) {
         issuedKeys: req.query.keys ? String(req.query.keys).split("\n").filter(Boolean) : [],
         featureControls,
         otherCommandsEnabled: control.otherCommandsEnabled,
-        errorMessage: req.query.error || ""
+        errorMessage: req.query.error || "",
+        serverEntries
       });
     } catch (error) {
       return next(error);
+    }
+  });
+
+  router.get("/servers/:guildId/open", async (req, res, next) => {
+    try {
+      const guildId = String(req.params.guildId);
+      const guild = await context.client.guilds.fetch(guildId).catch(() => null);
+      const license = await context.services.licenses.getActiveByGuild(guildId);
+      if (!guild || !license) {
+        const message = "해당 서버에 활성 라이선스가 없어 관리 화면을 열 수 없습니다.";
+        return res.redirect(`/license/dashboard?error=${encodeURIComponent(message)}`);
+      }
+      req.session.activeLicenseId = String(license._id);
+      req.session.activeGuildId = guildId;
+      await saveSession(req);
+      return res.redirect("/?section=overview");
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.post("/servers/:guildId/leave", async (req, res, next) => {
+    try {
+      const guild = await context.client.guilds.fetch(String(req.params.guildId)).catch(() => null);
+      if (!guild) {
+        const message = "봇이 이미 해당 서버에 없습니다.";
+        return wantsJson(req) ? res.status(404).json({ ok: false, message }) : res.redirect(`/license/dashboard?error=${encodeURIComponent(message)}`);
+      }
+      await guild.leave();
+      const message = `${guild.name} 서버에서 봇을 추방했습니다.`;
+      return wantsJson(req) ? res.json({ ok: true, message, redirect: "/license/dashboard" }) : res.redirect("/license/dashboard");
+    } catch (error) {
+      const message = error.message || "서버에서 봇을 추방하지 못했습니다.";
+      return wantsJson(req) ? res.status(400).json({ ok: false, message }) : res.redirect(`/license/dashboard?error=${encodeURIComponent(message)}`);
     }
   });
 

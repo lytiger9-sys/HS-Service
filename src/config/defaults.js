@@ -24,7 +24,14 @@ export function createDefaultGuildSettings() {
       enabled: true,
       resultVisibility: "public",
       expirationDays: 7,
-      voteLogChannelId: ""
+      voteLogChannelId: "",
+      draft: {
+        channelId: "",
+        question: "",
+        description: "",
+        options: [],
+        freeTextEnabled: true
+      }
     },
     embed: {
       enabled: true,
@@ -48,7 +55,8 @@ export function createDefaultGuildSettings() {
       scheduleEnabled: false,
       scheduleIntervalMinutes: 60,
       lastSentAt: null,
-      updatedAt: null
+      updatedAt: null,
+      templates: []
     },
     notice: {
       enabled: true,
@@ -58,11 +66,13 @@ export function createDefaultGuildSettings() {
     noticeDm: {
       enabled: true,
       mode: "components",
+      message: "공지 내용을 입력해 주세요.",
       title: "공지 사항",
       description: "공지 내용을 입력해 주세요.",
       color: "#1a1d23",
       footer: "",
       authorName: "",
+      authorUrl: "",
       thumbnailUrl: "",
       imageUrl: "",
       componentsBody: "",
@@ -116,6 +126,7 @@ export function createDefaultGuildSettings() {
       embedTitle: "관리자 출퇴근 상태",
       embedDescription: "버튼을 눌러 출퇴근 상태를 변경합니다.",
       buttonLabel: "출퇴근",
+      autoSchedules: {},
       statuses: {}
     },
     boost: {
@@ -143,6 +154,7 @@ export function createDefaultGuildSettings() {
     },
     events: {
       enabled: true,
+        type: "button",
       channelId: "",
       name: "서버 이벤트",
       description: "이벤트에 참여하려면 아래 버튼을 눌러주세요.",
@@ -200,7 +212,7 @@ export function createDefaultGuildState() {
     account: { bank: "", number: "", holder: "" },
     expressions: { emojis: [], sounds: [] },
     shop: {
-      enabled: true,
+      enabled: false,
       messageChannelId: "",
       messageId: "",
       birthdayChannelId: "",

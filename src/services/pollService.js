@@ -65,8 +65,10 @@ function buildPollPayload(poll) {
   const container = new ContainerBuilder();
   const status = poll.expired ? "투표 종료" : (poll.resultVisibility === "private" ? "결과 비공개" : "실시간 결과 공개");
   const expiry = poll.expiresAt ? `\n상태: ${status} · 만료: <t:${Math.floor(new Date(poll.expiresAt).getTime() / 1000)}:f>` : `\n상태: ${status}`;
-  const heading = `## ${poll.question}${poll.description ? `\n${poll.description}` : ""}${expiry}`;
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(heading));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${poll.question}`));
+  container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+  const body = [poll.description || "", expiry.trim()].filter(Boolean).join("\n").trim();
+  if (body) container.addTextDisplayComponents(new TextDisplayBuilder().setContent(body));
   container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
   for (const row of buildPollComponents(poll)) container.addActionRowComponents(row);
   return { flags: MessageFlags.IsComponentsV2, components: [container] };

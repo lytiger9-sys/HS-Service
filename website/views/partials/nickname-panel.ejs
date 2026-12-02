@@ -10,7 +10,7 @@
         <span>닉네임 기능 활성화</span>
       </label>
     </div>
-    <form class="settings-form nickname-settings-form" id="nickname-settings-form" method="post" action="/guild/<%= guild.id %>/settings/nickname">
+    <form class="settings-form nickname-settings-form" id="nickname-settings-form" method="post" action="/guild/<%= guild.id %>/settings/nickname" data-toast-form="true">
       <div class="nickname-role-list">
         <% if (!roles.length) { %>
           <p class="empty-state">봇 역할보다 아래에 있는 관리 가능한 역할이 없습니다.</p>
@@ -23,7 +23,13 @@
           </div>
         <% }) %>
       </div>
-      <button class="primary" type="submit">저장</button>
     </form>
+    <div class="form-actions nickname-actions">
+      <button class="primary" type="submit" form="nickname-settings-form">저장</button>
+      <button class="ghost" type="submit" form="nickname-settings-form" formaction="/api/<%= guild.id %>/nickname/apply" formmethod="post">적용</button>
+      <form class="nickname-cancel-form" method="post" action="/api/<%= guild.id %>/nickname/cancel" data-toast-form="true" data-confirm-reset="true" data-confirm-message="현재 적용된 닉네임을 모두 기본 사용자명으로 복구할까요?">
+        <button class="ghost danger nickname-cancel-button" type="submit">적용 취소</button>
+      </form>
+    </div>
   </article>
 </section>

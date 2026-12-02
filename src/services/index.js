@@ -28,6 +28,9 @@ import { createSoundboardService } from "./soundboardService.js";
 import { createStickerService } from "./stickerService.js";
 import { createInviteTrackerService } from "./inviteTrackerService.js";
 import { createPurchaseFeedbackService } from "./purchaseFeedbackService.js";
+import { createNoticeDmService } from "./noticeDmService.js";
+import { createTtsService } from "./ttsService.js";
+import { createMusicService } from "./musicService.js";
 
 import { createAdminControlService } from "./adminControlService.js";
 
@@ -57,6 +60,9 @@ export function createServices(context) {
     nicknames: { applyAllNicknames, randomizeNicknames, restoreNicknames, applyNickname, getBotManagedRoles },
         shop: createShopService(context),
     purchaseFeedback: createPurchaseFeedbackService(context, guildState),
+    noticeDm: createNoticeDmService(context),
+    tts: createTtsService(context),
+    music: createMusicService(context),
     serverAuditLogs: createServerAuditLogService(context),
     boost: createBoostService(context, guildState),
     exchange: createExchangeService(),

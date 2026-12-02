@@ -57,6 +57,18 @@ export default async function handleReady(client, context) {
   const eventExpirationTimer = setInterval(() => void context.services.events.processExpirations().catch(() => null), 60 * 1000);
   eventExpirationTimer.unref?.();
 
+  const processStaffSchedules = async () => {
+    for (const guild of client.guilds.cache.values()) {
+      if (!(await isAllowedGuild(context, guild.id))) continue;
+      await context.services.staff.applyScheduledStatuses(guild.id).catch((error) => {
+        console.error(`[staff] automatic attendance failed for ${guild.id}:`, error);
+      });
+    }
+  };
+  await processStaffSchedules();
+  const staffScheduleTimer = setInterval(() => void processStaffSchedules(), 30 * 1000);
+  staffScheduleTimer.unref?.();
+
   let lastPartnerPromoDate = "";
   const processPartnerPromotions = async () => {
     const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);

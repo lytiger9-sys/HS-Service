@@ -41,7 +41,10 @@ export async function createBot(context) {
     await handler();
   };
 
-  client.once("ready", () => void handleReady(client, context).catch((error) => console.error("[bot] ready error:", error)));
+  client.once("ready", () => void Promise.all([
+    handleReady(client, context),
+    context.services.music.initialize(client)
+  ]).catch((error) => console.error("[bot] ready error:", error)));
   client.on("guildCreate", (guild) => void handleGuildCreate(guild, context).catch((error) => console.error("[bot] guildCreate error:", error)));
   client.on("guildMemberAdd", (member) => void runAllowedGuildEvent(member.guild?.id, () => handleGuildMemberAdd(member, context)).catch((error) => console.error("[bot] guildMemberAdd error:", error)));
   client.on("inviteCreate", (invite) => context.services.invites.remember(invite));
@@ -63,12 +66,16 @@ export async function createBot(context) {
     if (!message.guild) {
       return void context.services.purchaseFeedback.handleDirectMessage(message).catch((error) => console.error("[bot] purchase feedback DM error:", error));
     }
-    return void runAllowedGuildEvent(message.guild.id, () => handleMessageCreate(message, context)).catch((error) => console.error("[bot] messageCreate error:", error));
+    return void runAllowedGuildEvent(message.guild.id, async () => {
+      const handled = await context.services.music.handlePanelMessage(message);
+      if (!handled) await handleMessageCreate(message, context);
+    }).catch((error) => console.error("[bot] messageCreate error:", error));
   });
   client.on("messageUpdate", (oldMessage, newMessage) => void runAllowedGuildEvent(newMessage.guild?.id || oldMessage.guild?.id, () => handleMessageUpdate(oldMessage, newMessage, context)).catch((error) => console.error("[bot] messageUpdate error:", error)));
   client.on("messageDelete", (message) => void runAllowedGuildEvent(message.guild?.id, () => handleMessageDelete(message, context)).catch((error) => console.error("[bot] messageDelete error:", error)));
   client.on("messageDeleteBulk", (messages, channel) => void runAllowedGuildEvent(channel.guild?.id, () => handleMessageDeleteBulk(messages, channel, context)).catch((error) => console.error("[bot] messageDeleteBulk error:", error)));
   client.on("interactionCreate", (interaction) => void handleInteractionCreate(interaction, context).catch((error) => console.error("[bot] interactionCreate error:", error)));
+  client.on("raw", (packet) => context.services.music.getManager()?.sendRawData(packet));
   client.on("voiceStateUpdate", (oldState, newState) => void runAllowedGuildEvent(newState.guild?.id || oldState.guild?.id, () => handleVoiceStateUpdate(oldState, newState, context)).catch((error) => console.error("[bot] voiceStateUpdate error:", error)));
 
   client.on("guildDelete", async (guild) => {

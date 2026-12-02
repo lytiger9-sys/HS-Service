@@ -19,7 +19,27 @@ export function isLicenseAdmin(req) {
 }
 
 export function requireLicenseAdmin(req, res, next) {
-  if (isLicenseAdmin(req)) return next();
+  if (isLicenseAdmin(req)) {
+    if (req.path === "/dashboard") {
+      const justLoggedIn = req.session?.licenseAdminFresh === true;
+      if (justLoggedIn) {
+        delete req.session.licenseAdminFresh;
+        return next();
+      }
+      const referer = String(req.get("referer") || "");
+      let sameLicenseSite = false;
+      try {
+        sameLicenseSite = new URL(referer).pathname.startsWith("/license");
+      } catch {
+        sameLicenseSite = false;
+      }
+      if (!sameLicenseSite) {
+        clearLicenseAdmin(req);
+        return res.redirect("/license/login");
+      }
+    }
+    return next();
+  }
   const isFetchRequest = String(req.get("X-Requested-With") || "").toLowerCase() === "fetch"
     || String(req.get("Accept") || "").toLowerCase().includes("application/json");
   if (isFetchRequest) return res.status(401).json({ ok: false, message: "라이선스 관리자 세션이 만료되었습니다. 다시 로그인해 주세요." });
@@ -34,6 +54,7 @@ export function verifyLicenseAdmin(config, id, password) {
 
 export function markLicenseAdmin(req) {
   req.session[SESSION_KEY] = true;
+  req.session.licenseAdminFresh = true;
 }
 
 export function clearLicenseAdmin(req) {

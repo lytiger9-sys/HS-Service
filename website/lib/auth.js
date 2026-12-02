@@ -7,6 +7,19 @@ const { Strategy: DiscordStrategy } = passportDiscord;
 
 export const SESSION_COOKIE_NAME = "vc.sid";
 
+function requestOrigin(req) {
+  const forwardedProtocol = String(req.get("x-forwarded-proto") || "").split(",")[0].trim();
+  const protocol = forwardedProtocol || req.protocol || "http";
+  return `${protocol}://${req.get("host")}`;
+}
+
+export function discordCallbackUrl(req, configuredUrl = "") {
+  const configured = String(configuredUrl || "").trim();
+  if (!req?.get?.("host")) return configured;
+
+  return `${requestOrigin(req)}/auth/discord/callback`;
+}
+
 function buildAvatarUrl(profile) {
   if (profile.avatar) {
     const extension = String(profile.avatar).startsWith("a_") ? "gif" : "png";
@@ -54,7 +67,8 @@ export function configureWebAuth(app, context) {
     collectionName: "web_sessions"
   });
 
-  if (context.config.sessionCookieSecure) {
+  const secureCookies = context.config.sessionCookieSecure || process.env.NODE_ENV === "production";
+  if (secureCookies) {
     app.set("trust proxy", 1);
   }
 
@@ -69,7 +83,7 @@ export function configureWebAuth(app, context) {
       cookie: {
         httpOnly: true,
         sameSite: "lax",
-        secure: context.config.sessionCookieSecure,
+        secure: secureCookies,
         path: "/",
         maxAge: 1000 * 60 * 60 * 24 * 30
       }

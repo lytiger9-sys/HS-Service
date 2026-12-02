@@ -64,11 +64,12 @@
 
       <div class="ticket-category-list" data-ticket-category-list>
         <% ticketCategories.forEach((category, index) => { %>
+          <% const savedCategory = realTicketCategories.length > 0; %>
           <% const questions = category.questions && category.questions.length ? category.questions : [{ id: "", label: "", required: false, style: "paragraph" }]; %>
-          <article class="ticket-category-card" data-ticket-category>
+          <article class="ticket-category-card<%= savedCategory ? ' is-collapsed' : '' %>" data-ticket-category>
             <div class="ticket-category-head">
               <span class="ticket-category-label" data-ticket-category-title><%= category.label || '새 카테고리' %></span>
-              <button type="button" class="ticket-category-collapse" data-ticket-toggle-category aria-expanded="true" aria-label="카테고리 접기"><span class="ticket-category-chevron" aria-hidden="true"></span></button>
+              <button type="button" class="ticket-category-collapse<%= savedCategory ? ' is-collapsed' : '' %>" data-ticket-toggle-category aria-expanded="<%= savedCategory ? 'false' : 'true' %>" aria-label="카테고리 <%= savedCategory ? '펼치기' : '접기' %>"><span class="ticket-category-chevron" aria-hidden="true"></span></button>
               <button type="button" class="ghost danger" data-ticket-remove-category>삭제</button>
             </div>
 
@@ -77,6 +78,10 @@
               <label class="field">
                 <span>카테고리 이름</span>
                 <input type="text" name="ticketCategories[<%= index %>][label]" value="<%= category.label || '' %>" data-ticket-category-label />
+              </label>
+              <label class="field">
+                <span>카테고리 부제</span>
+                <input type="text" name="ticketCategories[<%= index %>][subtitle]" value="<%= category.subtitle || '' %>" data-ticket-category-subtitle placeholder="예: 개발 관련 상담 및 문의" />
               </label>
               <label class="field">
                 <span>열릴 서버 카테고리</span>
@@ -117,11 +122,9 @@
 
       <div class="ticket-settings-actions">
         <button class="primary" type="submit">저장</button>
-        <button class="ghost" type="submit" form="ticket-publish-form">게시</button>
+        <button class="ghost" type="submit" formaction="/guild/<%= guild.id %>/ticket/publish" formmethod="post">게시</button>
       </div>
     </form>
-
-    <form class="settings-form ticket-publish-form" id="ticket-publish-form" method="post" action="/guild/<%= guild.id %>/ticket/publish" aria-hidden="true"></form>
   </article>
 
 </section>
@@ -139,6 +142,10 @@
       <label class="field">
         <span>카테고리 이름</span>
         <input type="text" name="ticketCategories[__INDEX__][label]" value="" data-ticket-category-label />
+      </label>
+      <label class="field">
+        <span>카테고리 부제</span>
+        <input type="text" name="ticketCategories[__INDEX__][subtitle]" value="" data-ticket-category-subtitle placeholder="예: 개발 관련 상담 및 문의" />
       </label>
       <label class="field">
         <span>열릴 서버 카테고리</span>
