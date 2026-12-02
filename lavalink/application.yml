@@ -24,14 +24,10 @@ plugins:
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
     clients:
-      - MUSIC
+      - WEB
       - TV
       - ANDROID_VR
-      - WEB
       - WEBEMBEDDED
-    clientOptions:
-      WEB:
-        searching: false
     oauth:
       enabled: true
       refreshToken: "${YOUTUBE_REFRESH_TOKEN:}"
