@@ -5,6 +5,7 @@ export function createMusicService(context) {
   let manager = null;
   const panelChannels = new Set();
   const queueMessages = new Map();
+  const failedTrackIds = new Set();
 
   function withTimeout(promise, message, timeoutMs = 20_000) {
     let timer;
@@ -63,17 +64,20 @@ export function createMusicService(context) {
       console.error(`[music] Lavalink connection error: ${node?.id || "unknown"}`, error);
     });
     manager.on("trackStart", async (player, track) => {
+      if (track?.info?.identifier) failedTrackIds.delete(track.info.identifier);
       console.log(`[music] track started: ${track?.info?.title || "unknown"} (${player.guildId})`);
       await refreshPanelMessages(player.guildId);
       await refreshQueueMessage(player.guildId);
     });
     manager.on("trackError", (player, track, payload) => {
+      if (track?.info?.identifier) failedTrackIds.add(track.info.identifier);
       console.error(`[music] track error: ${track?.info?.title || "unknown"} (${player.guildId})`, payload);
     });
     manager.on("trackStuck", (player, track, payload) => {
       console.error(`[music] track stuck: ${track?.info?.title || "unknown"} (${player.guildId})`, payload);
     });
     manager.on("queueEnd", async (player, track) => {
+      if (track?.info?.identifier && failedTrackIds.delete(track.info.identifier)) return;
       const settings = await getPanelSettings(player.guildId);
       if (!settings.autoplay || !track) return;
       const title = track.info?.title || "";
