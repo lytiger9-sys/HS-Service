@@ -25,12 +25,11 @@ plugins:
     allowDirectPlaylistIds: true
     clients:
       - MUSIC
-      - ANDROID_MUSIC
-      - TV
       - ANDROID_VR
+      - WEB
       - WEBEMBEDDED
     clientOptions:
-      ANDROID_MUSIC:
+      WEB:
         searching: false
     oauth:
       enabled: true
