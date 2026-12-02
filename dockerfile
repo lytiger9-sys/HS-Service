@@ -11,4 +11,4 @@ RUN npm ci --omit=dev
 
 COPY . .
 
-CMD ["sh", "-c", "export LAVALINK_PASSWORD=\"${LAVALINK_PASSWORD:-youshallnotpass}\"; export YOUTUBE_REFRESH_TOKEN=\"${YOUTUBE_REFRESH_TOKEN:-}\"; (cd lavalink && SERVER_PORT=2333 java \"-Dlavalink.server.password=$LAVALINK_PASSWORD\" \"-DYOUTUBE_REFRESH_TOKEN=$YOUTUBE_REFRESH_TOKEN\" -jar Lavalink.jar) & exec node src/index.js"]
+CMD ["sh", "-c", "export LAVALINK_PASSWORD=\"${LAVALINK_PASSWORD:-youshallnotpass}\"; export YOUTUBE_REFRESH_TOKEN=\"${YOUTUBE_REFRESH_TOKEN:-}\"; if [ -n \"$YOUTUBE_REFRESH_TOKEN\" ]; then echo '[lavalink] YouTube OAuth refresh token configured'; else echo '[lavalink] ERROR: YOUTUBE_REFRESH_TOKEN is missing'; fi; (cd lavalink && SERVER_PORT=2333 java \"-Dlavalink.server.password=$LAVALINK_PASSWORD\" \"-Dplugins.youtube.oauth.enabled=true\" \"-Dplugins.youtube.oauth.refreshToken=$YOUTUBE_REFRESH_TOKEN\" \"-Dplugins.youtube.oauth.skipInitialization=true\" -jar Lavalink.jar) & exec node src/index.js"]
