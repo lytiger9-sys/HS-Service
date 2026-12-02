@@ -6,9 +6,9 @@ import { startWebsite } from "../website/server.js";
 async function main() {
   const config = loadConfig();
   const context = await createContext(config);
+  await startWebsite(context);
   const client = await createBot(context);
   context.client = client;
-  await startWebsite(context);
 }
 
 main().catch((error) => {
