@@ -75,7 +75,13 @@ export async function createBot(context) {
   client.on("messageDelete", (message) => void runAllowedGuildEvent(message.guild?.id, () => handleMessageDelete(message, context)).catch((error) => console.error("[bot] messageDelete error:", error)));
   client.on("messageDeleteBulk", (messages, channel) => void runAllowedGuildEvent(channel.guild?.id, () => handleMessageDeleteBulk(messages, channel, context)).catch((error) => console.error("[bot] messageDeleteBulk error:", error)));
   client.on("interactionCreate", (interaction) => void handleInteractionCreate(interaction, context).catch((error) => console.error("[bot] interactionCreate error:", error)));
-  client.on("raw", (packet) => context.services.music.getManager()?.sendRawData(packet));
+  client.on("raw", (packet) => {
+    const musicManager = context.services.music.getManager();
+    if (!musicManager) return;
+    Promise.resolve(musicManager.sendRawData(packet)).catch((error) => {
+      console.error("[music] failed to forward Discord gateway packet to Lavalink:", error.message || error);
+    });
+  });
   client.on("voiceStateUpdate", (oldState, newState) => void runAllowedGuildEvent(newState.guild?.id || oldState.guild?.id, () => handleVoiceStateUpdate(oldState, newState, context)).catch((error) => console.error("[bot] voiceStateUpdate error:", error)));
 
   client.on("guildDelete", async (guild) => {
