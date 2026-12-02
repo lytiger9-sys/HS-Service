@@ -136,10 +136,20 @@ export function createMusicService(context) {
   }
 
   async function enqueueQuery(player, query, requester) {
-    const result = await withTimeout(
-      player.search(`ytsearch:${query}`, requester),
-      "관련 곡 검색 응답이 늦어 자동재생을 건너뛰었습니다."
-    );
+    const cleanQuery = String(query || "").replace(/\s+관련곡\s*$/i, "").trim();
+    const searchQueries = [
+      `ytsearch:${query}`,
+      cleanQuery && `ytmsearch:${cleanQuery}`,
+      cleanQuery && `ytsearch:${cleanQuery}`
+    ].filter(Boolean);
+    let result = null;
+    for (const searchQuery of searchQueries) {
+      result = await withTimeout(
+        player.search(searchQuery, requester),
+        "관련 곡 검색 응답이 늦어 자동재생을 건너뛰었습니다."
+      );
+      if (result?.tracks?.length) break;
+    }
     if (!result?.tracks?.length) throw new Error("관련 음원을 찾지 못했습니다.");
     const track = result.tracks[0];
     await player.queue.add(track);
