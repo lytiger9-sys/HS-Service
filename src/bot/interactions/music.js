@@ -34,8 +34,12 @@ export function buildMusicVolumeModal() {
 
 async function replyAction(interaction, action) {
   await interaction.deferReply({ ephemeral: true });
-  await action();
-  return interaction.editReply("음악 명령을 실행했습니다.");
+  try {
+    await action();
+    return interaction.editReply("음악 명령을 실행했습니다.");
+  } catch (error) {
+    return interaction.editReply(error.message || "음악 명령을 실행하지 못했습니다.");
+  }
 }
 
 export async function handleMusicButton(interaction, context) {

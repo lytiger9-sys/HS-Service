@@ -112,7 +112,10 @@ export function createMusicService(context) {
     );
     const sourceUrl = sourceResult?.tracks?.[0]?.info?.uri;
     if (!sourceUrl) throw new Error("관련 곡을 찾지 못했습니다.");
-    const audio = await resolveAudio(sourceUrl);
+    const audio = await withTimeout(
+      resolveAudio(sourceUrl),
+      "관련 음원 변환 응답이 늦어 자동재생을 건너뛰었습니다."
+    );
     const result = await withTimeout(
       player.search(audio.url, requester),
       "관련 음원 응답이 늦어 자동재생을 건너뛰었습니다."
@@ -153,7 +156,10 @@ export function createMusicService(context) {
       const sourceUrl = sourceResult?.tracks?.[0]?.info?.uri;
       if (!sourceUrl) throw new Error("검색 결과에서 재생 주소를 찾지 못했습니다.");
 
-      const audio = await resolveAudio(sourceUrl);
+      const audio = await withTimeout(
+        resolveAudio(sourceUrl),
+        "음원 변환 응답이 늦어 재생을 취소했습니다."
+      );
       const result = await withTimeout(
         player.search(audio.url, interaction.user),
         "음원 서버 응답이 늦어 재생을 취소했습니다. 잠시 후 다시 시도해 주세요."
