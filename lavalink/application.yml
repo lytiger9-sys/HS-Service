@@ -33,7 +33,7 @@ plugins:
         searching: false
     oauth:
       enabled: true
-      refreshToken: "1//0eXYDOA8C171MCgYIARAAGA4SSQF-L9IrWiZlBmwoXtZnL9ygqbOCMEiZMB-EIaAESnYRZ7Z7IupPvCqYjDs8oatMKQ04WRjTJQAxwyxcTJqH6Wg-f1hgoRDArro"
+      refreshToken: ${YOUTUBE_REFRESH_TOKEN:}
       skipInitialization: true
 
 logging:
