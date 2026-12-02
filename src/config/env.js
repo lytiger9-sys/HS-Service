@@ -34,6 +34,7 @@ function readBoolean(name, fallback = false) {
 }
 
 function readWebHost() {
+  if (process.env.PORT || process.env.RENDER || process.env.RENDER_SERVICE_ID) return "0.0.0.0";
   const raw = process.env.WEB_HOST?.trim();
   if (!raw) return "0.0.0.0";
   if (!/^https?:\/\//i.test(raw)) return raw.replace(/\/+$/, "");
