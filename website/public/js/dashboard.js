@@ -520,6 +520,8 @@ function setupEmbedPanel(root = document) {
         input.dispatchEvent(new Event("change", { bubbles: true }));
       };
       setValue("embedDestinationType", template.dataset.templateDestination || "channel");
+      setValue("embedChannelId", template.dataset.templateChannel || "");
+      setValue("embedWebhookUrl", template.dataset.templateWebhook || "");
       setValue("embedScheduleIntervalMinutes", `${template.dataset.templateScheduleInterval || 60}분`);
       setValue("embedTitle", template.dataset.templateTitle || "");
       setValue("embedColor", template.dataset.templateColor || "#1a1d23");

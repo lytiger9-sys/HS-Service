@@ -478,6 +478,8 @@ export function createApiRouter(context) {
         id: crypto.randomUUID(),
         name,
         destinationType: req.body.embedDestinationType === "webhook" ? "webhook" : "channel",
+        channelId: readDiscordId(req.body.embedChannelId),
+        webhookUrl: normalizeWebhookUrl(req.body.embedWebhookUrl),
         scheduleEnabled: readBoolean(req.body.embedScheduleEnabled),
         scheduleIntervalMinutes: readDuration(req.body.embedScheduleIntervalMinutes, "60분", { defaultUnit: "days", storageUnit: "minutes", minMinutes: 1, maxMinutes: 10080, fieldLabel: "자동 전송 주기" }),
         title: readText(req.body.embedTitle, "", 256),

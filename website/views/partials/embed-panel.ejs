@@ -123,6 +123,8 @@
           data-template-id="<%= template.id %>"
           data-template-name="<%= template.name %>"
           data-template-destination="<%= template.destinationType || 'channel' %>"
+          data-template-channel="<%= template.channelId || '' %>"
+          data-template-webhook="<%= template.webhookUrl || '' %>"
           data-template-schedule-enabled="<%= template.scheduleEnabled ? 'true' : 'false' %>"
           data-template-schedule-interval="<%= template.scheduleIntervalMinutes || 60 %>"
           data-template-title="<%= template.title || '' %>"

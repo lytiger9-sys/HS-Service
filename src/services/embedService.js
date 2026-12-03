@@ -235,7 +235,7 @@ export function createEmbedService(context) {
     return componentsPayload(normalized, guild, options);
   }
 
-  async function sendConfigured(guild, channelId, settingsOverride = null) {
+  async function sendConfigured(guild, channelId, settingsOverride = null, options = {}) {
     const stored = await context.services.settings.getSettings(guild.id);
     if (stored.embed?.enabled === false) throw new Error("현재 임베드 기능이 꺼져 있습니다.");
     const settings = settingsOverride || normalizeSettings(stored);
@@ -244,15 +244,19 @@ export function createEmbedService(context) {
       if (!webhookUrl) throw new Error("유효한 Discord 웹훅 링크를 입력해야 합니다.");
       const webhook = new WebhookClient({ url: webhookUrl });
       const message = await webhook.send(buildPayload(guild, settings));
-      await context.services.settings.updateSettings(guild.id, { embed: { lastSentAt: new Date().toISOString() } });
+      if (options.updateLastSentAt !== false) {
+        await context.services.settings.updateSettings(guild.id, { embed: { lastSentAt: new Date().toISOString() } });
+      }
       return message;
     }
     const target = await resolveChannel(guild, channelId || settings.channelId);
     if (!target) throw new Error("전송할 텍스트 채널을 찾을 수 없습니다.");
     const message = await target.send(buildPayload(guild, settings));
-    await context.services.settings.updateSettings(guild.id, {
-      embed: { lastSentAt: new Date().toISOString() }
-    });
+    if (options.updateLastSentAt !== false) {
+      await context.services.settings.updateSettings(guild.id, {
+        embed: { lastSentAt: new Date().toISOString() }
+      });
+    }
     return message;
   }
 
@@ -303,6 +307,27 @@ export function createEmbedService(context) {
       const last = settings.lastSentAt ? Date.parse(settings.lastSentAt) : 0;
       if (!last || Date.now() - last >= interval) {
         await sendConfigured(guild, settings.channelId, settings).catch(() => null);
+      }
+
+      for (const template of settings.templates || []) {
+        if (!template?.scheduleEnabled) continue;
+        const templateDestination = template.destinationType === "webhook" ? Boolean(template.webhookUrl) : Boolean(template.channelId);
+        if (!templateDestination) continue;
+        const templateInterval = Math.max(1, Number(template.scheduleIntervalMinutes) || 60) * 60 * 1000;
+        const templateLast = template.lastSentAt ? Date.parse(template.lastSentAt) : 0;
+        if (templateLast && Date.now() - templateLast < templateInterval) continue;
+        try {
+          await sendConfigured(guild, template.channelId, template, { updateLastSentAt: false });
+          await context.services.settings.updateSettings(guild.id, {
+            embed: {
+              templates: (settings.templates || []).map((entry) => entry.id === template.id
+                ? { ...entry, lastSentAt: new Date().toISOString() }
+                : entry)
+            }
+          });
+        } catch (error) {
+          console.warn(`[embed] template schedule failed for ${template.id}: ${error.message}`);
+        }
       }
     }
   }
