@@ -235,8 +235,14 @@ export function createMusicService(context) {
 
   async function suspendForTts(guildId) {
     const player = manager?.getPlayer?.(guildId);
-    const current = player?.queue?.current;
-    if (!player || !current) return null;
+    if (!player) return null;
+    const current = player.queue?.current;
+    if (!current) {
+      await player.destroy("cleared before TTS").catch((error) => {
+        console.warn(`[music] stale player cleanup interrupted for TTS (${guildId}): ${error.message || error}`);
+      });
+      return { cleanupOnly: true };
+    }
 
     const snapshot = {
       player,
@@ -262,7 +268,7 @@ export function createMusicService(context) {
   }
 
   async function resumeAfterTts(guildId, snapshot) {
-    if (!snapshot?.current || !manager) return;
+    if (!snapshot?.current || snapshot.cleanupOnly || !manager) return;
     const player = manager.createPlayer({
       guildId,
       voiceChannelId: snapshot.voiceChannelId,
