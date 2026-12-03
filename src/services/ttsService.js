@@ -59,6 +59,7 @@ export function createTtsService(context) {
     const normalized = normalizedText(text);
     if (!normalized) throw new Error("읽을 내용을 입력해 주세요.");
     const audio = await synthesize(normalized, options);
+    const musicSnapshot = await context.services.music?.suspendForTts?.(interaction.guildId);
     let session = activeSessions.get(interaction.guildId);
     if (!session || session.connection.state.status === VoiceConnectionStatus.Destroyed) {
       const connection = joinVoiceChannel({
@@ -86,6 +87,9 @@ export function createTtsService(context) {
     } finally {
       player.stop(true);
       speakingGuilds.delete(interaction.guildId);
+      await context.services.music?.resumeAfterTts?.(interaction.guildId, musicSnapshot).catch((error) => {
+        console.error(`[tts] music restore failed for ${interaction.guildId}:`, error.message || error);
+      });
     }
   }
 

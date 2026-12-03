@@ -233,6 +233,50 @@ export function createMusicService(context) {
     await refreshQueueMessage(guildId);
   }
 
+  async function suspendForTts(guildId) {
+    const player = manager?.getPlayer?.(guildId);
+    const current = player?.queue?.current;
+    if (!player || !current) return null;
+
+    const snapshot = {
+      current,
+      tracks: [...(player.queue?.tracks || [])],
+      position: Math.max(0, Number(player.position || 0)),
+      voiceChannelId: player.voiceChannelId,
+      textChannelId: player.textChannelId,
+      volume: player.volume,
+      paused: player.paused === true
+    };
+    await player.destroy("temporarily stopped for TTS");
+    await refreshPanelMessages(guildId);
+    await refreshQueueMessage(guildId);
+    return snapshot;
+  }
+
+  async function resumeAfterTts(guildId, snapshot) {
+    if (!snapshot?.current || !manager) return;
+    const player = manager.createPlayer({
+      guildId,
+      voiceChannelId: snapshot.voiceChannelId,
+      textChannelId: snapshot.textChannelId,
+      selfDeaf: true
+    });
+    try {
+      await player.connect();
+      if (snapshot.volume != null) await player.setVolume(snapshot.volume);
+      for (const track of snapshot.tracks) await player.queue.add(track);
+      const duration = Number(snapshot.current.info?.duration || 0);
+      const position = duration > 0 ? Math.min(snapshot.position, Math.max(0, duration - 1000)) : snapshot.position;
+      await player.play({ clientTrack: snapshot.current, position });
+      if (snapshot.paused) await player.pause();
+      await refreshPanelMessages(guildId);
+      await refreshQueueMessage(guildId);
+    } catch (error) {
+      await player.destroy("TTS music restore failed").catch(() => {});
+      throw error;
+    }
+  }
+
   async function setVolume(guildId, volume) {
     const player = readyManager().getPlayer?.(guildId);
     if (player) await player.setVolume(volume);
@@ -361,5 +405,5 @@ export function createMusicService(context) {
     return true;
   }
 
-  return { initialize, getManager, registerPanelChannel, registerPanelMessage, registerQueueMessage, getPanelSettings, getQueue, getQueuedTrack, removeQueuedTrack, handlePanelMessage, play, pause, togglePause, previous, skip, stop, setVolume, toggleAutoplay };
+  return { initialize, getManager, registerPanelChannel, registerPanelMessage, registerQueueMessage, getPanelSettings, getQueue, getQueuedTrack, removeQueuedTrack, handlePanelMessage, play, pause, togglePause, previous, skip, stop, suspendForTts, resumeAfterTts, setVolume, toggleAutoplay };
 }
