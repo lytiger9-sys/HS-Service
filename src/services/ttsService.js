@@ -51,6 +51,7 @@ export function createTtsService(context) {
   }
 
   async function speak(interaction, text, options = {}) {
+    console.log(`[tts] requested guild=${interaction.guildId} channel=${interaction.member?.voice?.channelId || "none"}`);
     const channel = interaction.member?.voice?.channel;
     if (!channel) throw new Error("먼저 음성 채널에 들어가 주세요.");
     if (!channel.joinable) throw new Error("봇이 해당 음성 채널에 들어갈 권한이 없습니다.");
@@ -67,7 +68,9 @@ export function createTtsService(context) {
     const normalized = normalizedText(text);
     if (!normalized) throw new Error("읽을 내용을 입력해 주세요.");
     const audio = await synthesize(normalized, options);
+    console.log(`[tts] synthesized guild=${interaction.guildId} bytes=${audio.length}`);
     const musicSnapshot = await context.services.music?.suspendForTts?.(interaction.guildId);
+    console.log(`[tts] music suspended guild=${interaction.guildId} active=${Boolean(musicSnapshot)}`);
     let session = activeSessions.get(interaction.guildId);
     if (!session || session.connection.state.status === VoiceConnectionStatus.Destroyed) {
       const connection = joinVoiceChannel({
@@ -88,10 +91,15 @@ export function createTtsService(context) {
 
     try {
       await entersState(connection, VoiceConnectionStatus.Ready, 15000);
+      console.log(`[tts] voice ready guild=${interaction.guildId} channel=${channel.id}`);
       player.play(createAudioResource(Readable.from([audio])));
       connection.subscribe(player);
       await entersState(player, AudioPlayerStatus.Playing, 10000);
       await entersState(player, AudioPlayerStatus.Idle, 120000);
+      console.log(`[tts] playback finished guild=${interaction.guildId}`);
+    } catch (error) {
+      console.error(`[tts] playback failed guild=${interaction.guildId}:`, error.stack || error);
+      throw error;
     } finally {
       player.stop(true);
       speakingGuilds.delete(interaction.guildId);
@@ -102,6 +110,7 @@ export function createTtsService(context) {
         await context.services.music?.resumeAfterTts?.(interaction.guildId, musicSnapshot).catch((error) => {
           console.error(`[tts] music restore failed for ${interaction.guildId}:`, error.message || error);
         });
+        console.log(`[tts] music restore requested guild=${interaction.guildId}`);
       }
     }
   }
