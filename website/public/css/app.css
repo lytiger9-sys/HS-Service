@@ -2772,6 +2772,8 @@ html:not([data-theme="dark"]) .dashboard-page .component-tool-row-mentions .chan
 .shop-product-chevron { width: 8px; height: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .2s ease; }
 .shop-product-collapse.is-collapsed .shop-product-chevron { transform: translateY(2px) rotate(225deg); }
 .shop-product-collapse:hover { background: rgba(17,19,22,.08); border-color: var(--ink); }
+.shop-product-row.is-fixed-stock .shop-stock-field { display: none !important; }
+.shop-product-row:not(.is-fixed-stock) .shop-fixed-stock-field { display: none !important; }
 .shop-product-row.is-collapsed > :not(.shop-product-head):not([type="hidden"]) { display: none; }
 .shop-product-row .full { grid-column: 1 / -1; }
 .shop-product-row .danger { align-self: end; }

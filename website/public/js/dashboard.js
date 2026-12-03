@@ -830,6 +830,7 @@ function setupShopPanel(root = document) {
     if (!toggle || !field || !stockField || toggle.dataset.ready === "true") return;
     toggle.dataset.ready = "true";
     const update = () => {
+      row.classList.toggle("is-fixed-stock", toggle.checked);
       field.hidden = !toggle.checked;
       stockField.hidden = toggle.checked;
     };

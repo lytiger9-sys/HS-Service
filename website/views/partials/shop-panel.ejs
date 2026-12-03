@@ -41,7 +41,7 @@
     <form method="post" action="/guild/<%= guild.id %>/shop/products" data-shop-products-form>
       <div class="shop-product-list" data-shop-product-list>
         <% (shop.products || []).forEach((product) => { %>
-          <div class="shop-product-row is-collapsed" data-shop-product>
+          <div class="shop-product-row is-collapsed<%= product.fixedStock ? ' is-fixed-stock' : '' %>" data-shop-product>
             <input type="hidden" name="productId" value="<%= product.id %>" />
             <div class="shop-product-head">
               <strong data-shop-product-title><%= product.name || '새 상품' %></strong>
