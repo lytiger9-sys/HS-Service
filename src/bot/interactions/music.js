@@ -32,11 +32,12 @@ export function buildMusicVolumeModal() {
     ));
 }
 
-async function replyAction(interaction, action) {
+async function replyAction(interaction, action, successMessage) {
   await interaction.deferReply({ ephemeral: true });
   try {
-    await action();
-    return interaction.editReply("음악 명령을 실행했습니다.");
+    const result = await action();
+    const message = typeof successMessage === "function" ? successMessage(result) : successMessage;
+    return interaction.editReply(message || "음악 작업을 완료했습니다.");
   } catch (error) {
     return interaction.editReply(error.message || "음악 명령을 실행하지 못했습니다.");
   }
@@ -46,7 +47,11 @@ export async function handleMusicButton(interaction, context) {
   if (!interaction.customId.startsWith("music:")) return false;
   const [, action, index] = interaction.customId.split(":");
 
-  if (action === "popular") return replyAction(interaction, () => context.services.music.play(interaction, "인기 음악"));
+  if (action === "popular") return replyAction(
+    interaction,
+    () => context.services.music.play(interaction, "인기 음악"),
+    (track) => `**${track?.info?.title || "인기 음악"}**을 재생목록에 추가했습니다.`
+  );
   if (action === "queue") {
     const payload = buildMusicQueuePayload(context.services.music.getQueue(interaction.guildId));
     await interaction.reply({ ...payload, flags: payload.flags | MessageFlags.Ephemeral, fetchReply: true });
@@ -68,10 +73,14 @@ export async function handleMusicButton(interaction, context) {
     if (!track) return interaction.reply({ content: "해당 대기열 곡을 찾을 수 없습니다.", ephemeral: true });
     return interaction.reply({ content: track.info?.uri || track.info?.title || "곡 링크가 없습니다.", ephemeral: true });
   }
-  if (action === "previous") return replyAction(interaction, () => context.services.music.previous(interaction.guildId));
-  if (action === "pause") return replyAction(interaction, () => context.services.music.togglePause(interaction.guildId));
-  if (action === "skip") return replyAction(interaction, () => context.services.music.skip(interaction.guildId));
-  if (action === "stop") return replyAction(interaction, () => context.services.music.stop(interaction.guildId));
+  if (action === "previous") return replyAction(interaction, () => context.services.music.previous(interaction.guildId), "이전 곡으로 변경했습니다.");
+  if (action === "pause") return replyAction(
+    interaction,
+    () => context.services.music.togglePause(interaction.guildId),
+    (paused) => paused ? "음악을 일시정지했습니다." : "음악을 재개했습니다."
+  );
+  if (action === "skip") return replyAction(interaction, () => context.services.music.skip(interaction.guildId), "다음 곡으로 넘겼습니다.");
+  if (action === "stop") return replyAction(interaction, () => context.services.music.stop(interaction.guildId), "음악을 중지했습니다.");
   if (action === "volume") return interaction.showModal(buildMusicVolumeModal());
   if (action === "autoplay") {
     const enabled = await context.services.music.toggleAutoplay(interaction.guildId);
