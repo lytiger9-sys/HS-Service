@@ -8,10 +8,8 @@ export const musicPanel = {
   async execute(interaction, context) {
     await context.services.music.registerPanelChannel(interaction.guildId, interaction.channelId);
     await interaction.reply({ content: "음악 패널을 게시했습니다.", ephemeral: true });
-    const panel = await interaction.followUp({
+    const panel = await interaction.channel.send({
       ...buildMusicPanelPayload(await context.services.music.getPanelSettings(interaction.guildId)),
-      ephemeral: false,
-      fetchReply: true
     });
     await context.services.music.registerPanelMessage(interaction.guildId, interaction.channelId, panel.id);
     return panel;
