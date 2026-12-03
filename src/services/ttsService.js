@@ -44,8 +44,8 @@ export function createTtsService(context) {
       FR: "fr-FR-DeniseNeural"
     };
     const voice = options.speaker || defaultVoices[language] || context.config.edgeTtsVoice || defaultVoices.KR;
-    const result = await runEdgeTts(["synthesize", "--text", text, "--voice", voice], { maxBuffer: 16 * 1024 * 1024 });
-    return Buffer.from(result.stdout);
+    const result = await runEdgeTts(["synthesize", "--text", text, "--voice", voice], { maxBuffer: 32 * 1024 * 1024, encoding: "utf8" });
+    return Buffer.from(String(result.stdout).trim(), "hex");
   }
 
   async function speak(interaction, text, options = {}) {
