@@ -76,6 +76,7 @@ export async function createBot(context) {
   client.on("messageDeleteBulk", (messages, channel) => void runAllowedGuildEvent(channel.guild?.id, () => handleMessageDeleteBulk(messages, channel, context)).catch((error) => console.error("[bot] messageDeleteBulk error:", error)));
   client.on("interactionCreate", (interaction) => void handleInteractionCreate(interaction, context).catch((error) => console.error("[bot] interactionCreate error:", error)));
   client.on("raw", (packet) => {
+    if (["VOICE_STATE_UPDATE", "VOICE_SERVER_UPDATE"].includes(packet.t) && context.services.tts.isUsingLocalVoice(packet.d?.guild_id)) return;
     const musicManager = context.services.music.getManager();
     if (!musicManager) return;
     Promise.resolve(musicManager.sendRawData(packet)).catch((error) => {

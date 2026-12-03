@@ -15,6 +15,7 @@ import ffmpegPath from "ffmpeg-static";
 const execFileAsync = promisify(execFile);
 const activeSessions = new Map();
 const speakingGuilds = new Set();
+const localVoiceGuilds = new Set();
 
 if (ffmpegPath && !process.env.FFMPEG_PATH) process.env.FFMPEG_PATH = ffmpegPath;
 
@@ -83,6 +84,7 @@ export function createTtsService(context) {
       session = null;
     }
     if (!session) {
+      localVoiceGuilds.add(interaction.guildId);
       const connection = joinVoiceChannel({
         channelId: channel.id,
         guildId: interaction.guildId,
@@ -122,12 +124,17 @@ export function createTtsService(context) {
         const ttsSession = activeSessions.get(interaction.guildId);
         ttsSession?.connection.destroy();
         activeSessions.delete(interaction.guildId);
+        localVoiceGuilds.delete(interaction.guildId);
         await context.services.music?.resumeAfterTts?.(interaction.guildId, musicSnapshot).catch((error) => {
           console.error(`[tts] music restore failed for ${interaction.guildId}:`, error.message || error);
         });
         console.log(`[tts] music restore requested guild=${interaction.guildId}`);
       }
     }
+  }
+
+  function isUsingLocalVoice(guildId) {
+    return localVoiceGuilds.has(String(guildId));
   }
 
   async function autocomplete(interaction) {
@@ -150,5 +157,5 @@ export function createTtsService(context) {
     }
   }
 
-  return { speak, autocomplete };
+  return { speak, autocomplete, isUsingLocalVoice };
 }
