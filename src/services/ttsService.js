@@ -91,6 +91,9 @@ export function createTtsService(context) {
       });
       session = { connection, player: createAudioPlayer() };
       activeSessions.set(interaction.guildId, session);
+      connection.on("stateChange", (oldState, newState) => {
+        console.log(`[tts] connection state guild=${interaction.guildId} ${oldState.status}->${newState.status}`);
+      });
       connection.on("stateChange", (_, state) => {
         if (state.status === VoiceConnectionStatus.Destroyed) activeSessions.delete(interaction.guildId);
       });
@@ -100,7 +103,7 @@ export function createTtsService(context) {
     speakingGuilds.add(interaction.guildId);
 
     try {
-      await entersState(connection, VoiceConnectionStatus.Ready, 15000);
+      await entersState(connection, VoiceConnectionStatus.Ready, 60000);
       console.log(`[tts] voice ready guild=${interaction.guildId} channel=${channel.id}`);
       player.play(createAudioResource(Readable.from([audio])));
       connection.subscribe(player);
