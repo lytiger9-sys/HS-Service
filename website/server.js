@@ -37,6 +37,11 @@ export async function startWebsite(context) {
   app.get("/health", (_req, res) => {
     res.status(200).json({ ok: true, service: "vc-service" });
   });
+  app.get("/internal/tts/:token", (req, res) => {
+    const audio = context.services.tts.getAudio(req.params.token);
+    if (!audio) return res.status(404).end();
+    res.type("audio/mpeg").set("Cache-Control", "no-store").send(audio);
+  });
 
   configureWebAuth(app, context);
   app.use(requestRateLimit);
