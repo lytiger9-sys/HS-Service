@@ -159,6 +159,8 @@ export function createMusicService(context) {
 
   async function play(interaction, query) {
     const channel = voiceChannel(interaction);
+    await context.services.tts?.stopForMusic?.(interaction.guildId);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
     const active = readyManager();
     let player = active.getPlayer?.(interaction.guildId);
     let createdPlayer = false;
@@ -234,6 +236,7 @@ export function createMusicService(context) {
   }
 
   async function suspendForTts(guildId) {
+    await context.services.tts?.stopForMusic?.(guildId);
     const player = manager?.getPlayer?.(guildId);
     if (!player) return null;
     const current = player.queue?.current;

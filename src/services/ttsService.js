@@ -36,6 +36,17 @@ async function runEdgeTts(args, options = {}) {
 }
 
 export function createTtsService(context) {
+  async function stopForMusic(guildId) {
+    const session = activeSessions.get(String(guildId));
+    if (session) {
+      session.player.stop(true);
+      session.connection.destroy();
+      activeSessions.delete(String(guildId));
+    }
+    speakingGuilds.delete(String(guildId));
+    localVoiceGuilds.delete(String(guildId));
+  }
+
   async function synthesize(text, options = {}) {
     const language = options.language || "KR";
     const defaultVoices = {
@@ -157,5 +168,5 @@ export function createTtsService(context) {
     }
   }
 
-  return { speak, autocomplete, isUsingLocalVoice };
+  return { speak, autocomplete, isUsingLocalVoice, stopForMusic };
 }
