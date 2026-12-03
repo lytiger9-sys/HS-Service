@@ -290,6 +290,9 @@ export function createIndexRouter(context) {
             bannerError: req.query.bannerError || "",
             formatDurationInput
           };
+          if (req.query.partial === "overview-status") {
+            return res.json({ ok: true, activePollCount: (viewModel.overview.activePolls || []).length });
+          }
           if (req.query.partial === "partner") {
             return res.render("partials/partner-panel", {
               ...dashboardLocals,
@@ -347,6 +350,9 @@ export function createIndexRouter(context) {
         ? requestedSection
         : "overview";
       const viewModel = await buildDashboardViewModel(context, access.guild, plan.id, true, { section: activeSection });
+      if (req.query.partial === "overview-status") {
+        return res.json({ ok: true, activePollCount: (viewModel.overview.activePolls || []).length });
+      }
       return res.render("dashboard", {
         ...viewModel,
         currentUser: req.user,

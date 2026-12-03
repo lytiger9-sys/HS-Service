@@ -50,6 +50,7 @@ async function navigateToTab(tabName, event = null) {
     window.initializeDashboardPanel?.(content);
     window.initializeEmbedPreview?.();
     setupPollLiveRefresh();
+    setupOverviewLiveRefresh();
     window.scrollTo({ top: 0, left: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
   } catch (error) {
     if (sequence !== tabLoadSequence) return;
@@ -890,6 +891,33 @@ function setupPollLiveRefresh() {
   window.__pollLiveRefreshTimer = window.setInterval(refresh, 5000);
 }
 
+function setupOverviewLiveRefresh() {
+  if (window.__overviewLiveRefreshTimer) {
+    window.clearInterval(window.__overviewLiveRefreshTimer);
+    window.__overviewLiveRefreshTimer = null;
+  }
+  const count = document.querySelector("[data-overview-active-poll-count]");
+  const summary = document.querySelector("[data-overview-active-poll-summary]");
+  if (!count && !summary) return;
+  const refresh = async () => {
+    if (document.hidden) return;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("section", "overview");
+      url.searchParams.set("partial", "overview-status");
+      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      const payload = await response.json();
+      if (!response.ok || !payload?.ok) return;
+      const activePollCount = Number(payload.activePollCount) || 0;
+      if (count) count.textContent = String(activePollCount);
+      if (summary) summary.textContent = `${activePollCount}개`;
+    } catch {
+      // A temporary network error should not interrupt the dashboard.
+    }
+  };
+  window.__overviewLiveRefreshTimer = window.setInterval(refresh, 5000);
+}
+
 function setupSearch() {
   if (!searchInput) {
     return;
@@ -927,6 +955,7 @@ window.initializeDashboardPanel = (root) => {
 window.initializeDashboardPanel(document);
 setupTabs();
 setupPollLiveRefresh();
+setupOverviewLiveRefresh();
 setupSearch();
 injectFeatureToggles();
 setupForms();
