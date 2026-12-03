@@ -14,6 +14,7 @@ export const FEATURE_LABELS = {
   events: "이벤트",
   shop: "상점",
   banner: "상단배너 등록",
+  purchaseFeedback: "구매로그/후기",
   assignment: "역할",
   voice: "음성",
   honeypot: "허니팟",
@@ -57,10 +58,11 @@ export async function getGuildPlanAccess(context, guildId) {
 export async function canUseFeature(context, guildId, feature) {
   const access = await getGuildPlanAccess(context, guildId);
   const control = await context.services.adminControl?.get().catch(() => null);
-  const featureBanned = !access.bypass && Boolean(control?.featureBans?.[normalizeFeatureId(feature)]);
+  const normalizedFeature = normalizeFeatureId(feature);
+  const featureBanned = !access.bypass && Boolean(control?.featureBans?.[normalizedFeature]);
   const featureAllowed = !featureBanned && (feature === "banner"
     ? access.allowed
-    : access.allowed && (access.bypass || planHasFeature(access.plan, feature)));
+    : access.allowed && (access.bypass || planHasFeature(access.plan, normalizedFeature)));
   return { ...access, feature, featureAllowed, reason: featureBanned ? "feature-ban" : access.reason };
 }
 
