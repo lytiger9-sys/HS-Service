@@ -141,11 +141,11 @@ function normalizeWelcomeMediaUrl(value, label) {
   }
 }
 
-function buildWelcomeComponents(settings, member, guild, context) {
+function buildWelcomeComponents(settings, member, guild, context, { titlePrefix = "#" } = {}) {
   const container = new ContainerBuilder().setAccentColor(parseColor(settings.welcome.embedColor));
   const title = applyPlaceholders(settings.welcome.embedTitle, context).trim();
   const description = applyPlaceholders(settings.welcome.embedDescription, context).trim();
-  const source = normalizeWelcomeRoleMentions([title ? `# ${title}` : "", description].filter(Boolean).join("\n\n"), guild);
+  const source = normalizeWelcomeRoleMentions([title ? `${titlePrefix} ${title}` : "", description].filter(Boolean).join("\n\n"), guild);
   const lines = source ? source.split(/\r?\n/) : [];
   let bufferedLines = [];
   let componentCount = 1;
@@ -212,17 +212,20 @@ export function buildWelcomeEmbeds(settings, member, guild, details = {}) {
     totalmember: guild.memberCount,
     joinedAt: member.joinedAt || Date.now(),
     accountCreatedAt: member.user.createdAt,
-    inviter: details.inviter || null
+    inviter: details.inviter || null,
+    now: Date.now()
   };
-  const dmMessage = applyPlaceholders(settings.welcome.dmMessage, context);
   const channelEmbed = buildWelcomeComponents(settings, member, guild, context);
-  const dmEmbed = createBaseEmbed({
-    title: applyPlaceholders(settings.welcome.dmTitle, context),
-    description: dmMessage,
-    color: parseColor(settings.welcome.dmColor),
-    footer: guild.name,
-    timestamp: Date.now()
-  }).setThumbnail(member.user.displayAvatarURL({ size: 256 }));
+  const dmSettings = {
+    ...settings,
+    welcome: {
+      ...settings.welcome,
+      embedTitle: settings.welcome.dmTitle,
+      embedDescription: settings.welcome.dmMessage,
+      embedColor: settings.welcome.dmColor
+    }
+  };
+  const dmEmbed = buildWelcomeComponents(dmSettings, member, guild, context, { titlePrefix: "##" });
 
   return { channelEmbed, dmEmbed };
 }

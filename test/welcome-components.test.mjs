@@ -54,6 +54,35 @@ test("환영 메시지는 시간·계정 생성일·초대자를 포함한 Compo
   assert.equal(payload.allowedMentions.users.includes("222222222222222"), true);
 });
 
+test("환영 DM도 Components V2로 보내고 제목을 가장 크게 표시한다", () => {
+  const settings = createDefaultGuildSettings();
+  settings.welcome.dmTitle = "DM 환영 제목";
+  settings.welcome.dmMessage = "첫 줄\n--\n{joinedat}";
+  const member = {
+    id: "123456789012345",
+    joinedAt: new Date("2026-08-30T11:42:00.000Z"),
+    user: {
+      id: "123456789012345",
+      username: "새유저",
+      createdAt: new Date("2026-06-12T11:31:00.000Z"),
+      toString: () => "<@123456789012345>"
+    }
+  };
+  const guild = {
+    id: "999999999999999",
+    name: "테스트 서버",
+    memberCount: 42,
+    roles: { cache: new Map() }
+  };
+  const payload = buildWelcomeEmbeds(settings, member, guild).dmEmbed;
+  const json = payload.components[0].toJSON();
+  const content = flattenContents(json).join("\n");
+  assert.equal(payload.flags, MessageFlags.IsComponentsV2);
+  assert.match(content, /## DM 환영 제목/);
+  assert.match(content, /2026년 8월 30일 오후 8:42/);
+  assert.equal(json.components.some((component) => component.type === 14), true);
+});
+
 test("초대자를 확인하지 못해도 환영 변수는 안전한 안내 문구로 표시된다", () => {
   const result = applyPlaceholders("{inviter} ({invitername})", { user: { createdAt: Date.now() } });
   assert.equal(result, "초대자를 확인할 수 없음 (알 수 없음)");

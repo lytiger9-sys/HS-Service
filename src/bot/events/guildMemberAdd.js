@@ -43,12 +43,12 @@ export default async function handleGuildMemberAdd(member, context) {
   if (settings.welcome.channelId) {
     const channel = await member.guild.channels.fetch(settings.welcome.channelId).catch(() => null);
     if (channel?.isTextBased?.()) {
-      await channel.send({ embeds: [channelEmbed] }).catch(() => null);
+      await channel.send(channelEmbed).catch(() => null);
     }
   }
 
   try {
-    await member.send({ embeds: [dmEmbed] });
+    await member.send(dmEmbed);
   } catch (error) {
     await context.services.logs.sendWelcomeError(member.guild.id, {
       embeds: [
