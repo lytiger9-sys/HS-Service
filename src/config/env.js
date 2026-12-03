@@ -57,6 +57,7 @@ export function loadConfig() {
     licenseAdminPassword: process.env.LICENSE_ADMIN_PASSWORD || "",
     sessionCookieSecure: readBoolean("SESSION_COOKIE_SECURE", false),
     edgeTtsVoice: process.env.EDGE_TTS_VOICE?.trim() || "ko-KR-SunHiNeural",
+    ttsAudioBaseUrl: process.env.TTS_AUDIO_BASE_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim() || "",
     lavalinkHost: process.env.LAVALINK_HOST?.trim() || "",
     lavalinkPort: readNumber("LAVALINK_PORT", 2333),
     lavalinkPassword: process.env.LAVALINK_PASSWORD?.trim() || "youshallnotpass",

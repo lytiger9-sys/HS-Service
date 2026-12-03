@@ -81,7 +81,8 @@ export function createTtsService(context) {
     if (!normalized) throw new Error("읽을 내용을 입력해 주세요.");
     const audio = await synthesize(normalized, options);
     const token = registerAudio(audio);
-    const audioUrl = `http://127.0.0.1:${context.config.webPort}/internal/tts/${token}.mp3`;
+    const baseUrl = String(context.config.ttsAudioBaseUrl || `http://127.0.0.1:${context.config.webPort}`).replace(/\/+$/, "");
+    const audioUrl = `${baseUrl}/internal/tts/${token}.mp3`;
     const playedThroughMusic = await context.services.music?.playTts?.(interaction.guildId, audioUrl);
     if (playedThroughMusic) return;
     let session = activeSessions.get(interaction.guildId);
