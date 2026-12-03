@@ -1,8 +1,10 @@
 import {
   ContainerBuilder,
   MessageFlags,
+  SectionBuilder,
   SeparatorBuilder,
-  TextDisplayBuilder
+  TextDisplayBuilder,
+  ThumbnailBuilder
 } from "discord.js";
 
 const PENDING_REVIEW_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -35,16 +37,27 @@ function renderTemplate(template, values) {
   return String(template || "").replace(/\{(user|product|review)\}/g, (_, key) => values[key] || "-");
 }
 
-function buildComponentsPayload(content, { userId = "", accentColor = 0x3a7da8 } = {}) {
+function buildComponentsPayload(content, { userId = "", accentColor = 0x3a7da8, thumbnailUrl = "" } = {}) {
   const container = new ContainerBuilder().setAccentColor(accentColor);
   const text = String(content || "").trim();
   const lines = text ? text.split(/\r?\n/) : ["내용이 없습니다."];
   let buffer = [];
+  let thumbnailPending = Boolean(thumbnailUrl);
   const flush = () => {
     const value = buffer.join("\n").trim();
     buffer = [];
     if (!value) return;
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(value.slice(0, 4000)));
+    const textDisplay = new TextDisplayBuilder().setContent(value.slice(0, 4000));
+    if (thumbnailPending) {
+      container.addSectionComponents(
+        new SectionBuilder()
+          .addTextDisplayComponents(textDisplay)
+          .setThumbnailAccessory(new ThumbnailBuilder({ media: { url: thumbnailUrl } }))
+      );
+      thumbnailPending = false;
+    } else {
+      container.addTextDisplayComponents(textDisplay);
+    }
   };
 
   for (const line of lines) {
@@ -57,7 +70,16 @@ function buildComponentsPayload(content, { userId = "", accentColor = 0x3a7da8 }
   }
   flush();
   if (!container.toJSON().components?.length) {
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent("내용이 없습니다."));
+    const textDisplay = new TextDisplayBuilder().setContent("내용이 없습니다.");
+    if (thumbnailPending) {
+      container.addSectionComponents(
+        new SectionBuilder()
+          .addTextDisplayComponents(textDisplay)
+          .setThumbnailAccessory(new ThumbnailBuilder({ media: { url: thumbnailUrl } }))
+      );
+    } else {
+      container.addTextDisplayComponents(textDisplay);
+    }
   }
 
   return {
@@ -72,16 +94,26 @@ function parseReview(content) {
   return match ? match[1].trim().slice(0, 3500) : "";
 }
 
+function parseReplyReview(content) {
+  return String(content || "").trim().slice(0, 3500);
+}
+
+function pendingEntries(value) {
+  if (Array.isArray(value)) return value.filter((entry) => entry && typeof entry === "object");
+  if (value && typeof value === "object" && value.productName) return [value];
+  return [];
+}
+
 async function resolveTextChannel(guild, channelId) {
   if (!channelId) return null;
   const channel = guild.channels.cache.get(String(channelId)) || await guild.channels.fetch(String(channelId)).catch(() => null);
   return channel?.isTextBased?.() ? channel : null;
 }
 
-function reviewPrompt(productName) {
+function reviewPrompt(productName, thumbnailUrl = "") {
   return buildComponentsPayload(
-    `# 구매 후기 작성 안내\n--\n제품명\n${productName}\n\n아래 양식으로 답장해 주세요.\n\`후기:\` 뒤에 줄바꿈하고 후기 내용을 작성하면 됩니다. 콜론은 생략해도 됩니다.\n\n예시\n후기:\n상품을 잘 받았어요!`,
-    { accentColor: 0x8b6d42 }
+    `# 구매 후기 작성 안내\n--\n제품명\n${productName}\n\n이 메시지에 답장으로 후기 내용만 보내 주세요.`,
+    { accentColor: 0x8b6d42, thumbnailUrl }
   );
 }
 
@@ -107,25 +139,29 @@ export function createPurchaseFeedbackService(context, guildState) {
     const normalizedProduct = String(productName || "").trim().slice(0, 256);
     if (!normalizedProduct) throw new Error("제품명을 입력해 주세요.");
 
+    const thumbnailUrl = user.displayAvatarURL({ size: 256 });
     const logMessage = await logChannel.send(buildComponentsPayload(
       renderTemplate(settings.logTemplate, { user: userMention, product: normalizedProduct, review: "" }),
-      { userId: user.id, accentColor: 0x3a7da8 }
+      { userId: user.id, accentColor: 0x3a7da8, thumbnailUrl }
     ));
 
     let dmSent = false;
     let dmError = "";
     try {
-      await user.send(reviewPrompt(normalizedProduct));
+      const promptMessage = await user.send(reviewPrompt(normalizedProduct, thumbnailUrl));
       await guildState.patch(guild.id, (state) => {
         state.purchaseFeedback ||= { pending: {}, history: [] };
         state.purchaseFeedback.pending ||= {};
-        state.purchaseFeedback.pending[String(user.id)] = {
+        const userPending = pendingEntries(state.purchaseFeedback.pending[String(user.id)]);
+        userPending.push({
           userId: String(user.id),
           productName: normalizedProduct,
           requestedAt: new Date().toISOString(),
           expiresAt: new Date(Date.now() + PENDING_REVIEW_TTL_MS).toISOString(),
-          logMessageId: String(logMessage.id || "")
-        };
+          logMessageId: String(logMessage.id || ""),
+          promptMessageId: String(promptMessage?.id || "")
+        });
+        state.purchaseFeedback.pending[String(user.id)] = userPending;
       });
       dmSent = true;
     } catch (error) {
@@ -138,25 +174,37 @@ export function createPurchaseFeedbackService(context, guildState) {
 
   async function handleDirectMessage(message) {
     if (message.guild || message.author?.bot) return false;
-    const review = parseReview(message.content);
+    const review = parseReplyReview(message.content);
+    const replyMessageId = String(message.reference?.messageId || "");
     const candidates = [];
+    let hasPending = false;
 
     for (const guild of context.client.guilds.cache.values()) {
       const state = guildState.snapshot(guild.id);
-      const pending = state.purchaseFeedback?.pending?.[String(message.author.id)];
-      if (!pending) continue;
-      if (new Date(pending.expiresAt || 0).getTime() <= Date.now()) {
+      const entries = pendingEntries(state.purchaseFeedback?.pending?.[String(message.author.id)]);
+      if (!entries.length) continue;
+      hasPending = true;
+      const activeEntries = entries.filter((pending) => new Date(pending.expiresAt || 0).getTime() > Date.now());
+      if (activeEntries.length !== entries.length) {
         await guildState.patch(guild.id, (nextState) => {
-          delete nextState.purchaseFeedback?.pending?.[String(message.author.id)];
+          if (activeEntries.length) nextState.purchaseFeedback.pending[String(message.author.id)] = activeEntries;
+          else delete nextState.purchaseFeedback?.pending?.[String(message.author.id)];
         });
-        continue;
       }
-      candidates.push({ guild, pending });
+      for (const pending of activeEntries) {
+        if (replyMessageId && String(pending.promptMessageId || "") === replyMessageId) {
+          candidates.push({ guild, pending });
+        }
+      }
     }
 
-    if (!candidates.length) return false;
+    if (!hasPending) return false;
+    if (!candidates.length) {
+      await message.reply("구매 후기 안내 메시지에 답장으로 후기 내용만 보내 주세요.").catch(() => null);
+      return true;
+    }
     if (!review) {
-      await message.reply("후기는 `후기:`라고 적은 뒤 줄바꿈하고 내용을 작성해 주세요. 콜론은 생략해도 됩니다.").catch(() => null);
+      await message.reply("후기 내용이 비어 있습니다. 구매 후기 안내 메시지에 답장으로 내용을 보내 주세요.").catch(() => null);
       return true;
     }
 
@@ -172,14 +220,17 @@ export function createPurchaseFeedbackService(context, guildState) {
     const userMention = `<@${message.author.id}>`;
     const reviewMessage = await reviewChannel.send(buildComponentsPayload(
       renderTemplate(settings.reviewTemplate, { user: userMention, product: pending.productName, review }),
-      { userId: message.author.id, accentColor: 0x8b6d42 }
+      { userId: message.author.id, accentColor: 0x8b6d42, thumbnailUrl: message.author.displayAvatarURL({ size: 256 }) }
     ));
 
     await guildState.patch(guild.id, (state) => {
       state.purchaseFeedback ||= { pending: {}, history: [] };
       state.purchaseFeedback.pending ||= {};
       state.purchaseFeedback.history ||= [];
-      delete state.purchaseFeedback.pending[String(message.author.id)];
+      const entries = pendingEntries(state.purchaseFeedback.pending[String(message.author.id)]);
+      const remaining = entries.filter((entry) => String(entry.promptMessageId || "") !== String(pending.promptMessageId || ""));
+      if (remaining.length) state.purchaseFeedback.pending[String(message.author.id)] = remaining;
+      else delete state.purchaseFeedback.pending[String(message.author.id)];
       state.purchaseFeedback.history.unshift({
         userId: String(message.author.id),
         productName: pending.productName,

@@ -30,11 +30,15 @@ test("후기 양식은 콜론 유무와 관계없이 줄바꿈 뒤의 내용을 
 
 test("구매로그/후기 메시지는 Components V2 컨테이너로 생성된다", () => {
   const service = createService();
-  const payload = service.buildComponentsPayload("# 구매 로그\n--\n유저\n<@123>", { userId: "123" });
+  const payload = service.buildComponentsPayload("# 구매 로그\n--\n유저\n<@123>", {
+    userId: "123",
+    thumbnailUrl: "https://cdn.example.com/user.png"
+  });
   const container = payload.components[0].toJSON();
 
   assert.equal(payload.flags, MessageFlags.IsComponentsV2);
   assert.equal(container.type, 17);
   assert.equal(container.components.some((component) => component.type === 14), true);
+  assert.equal(container.components.some((component) => component.type === 9 && component.accessory?.type === 11), true);
   assert.deepEqual(payload.allowedMentions, { parse: [], users: ["123"] });
 });
