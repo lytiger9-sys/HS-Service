@@ -239,8 +239,12 @@ export function createMusicService(context) {
     if (!player || !current) return null;
 
     const snapshot = {
-      player,
-      current,
+      current: {
+        encoded: current.encoded,
+        info: current.info,
+        userData: current.userData,
+        requester: current.requester
+      },
       tracks: [...(player.queue?.tracks || [])],
       position: Math.max(0, Number(player.position || 0)),
       voiceChannelId: player.voiceChannelId,
@@ -263,12 +267,25 @@ export function createMusicService(context) {
       selfDeaf: true
     });
     try {
+      await new Promise((resolve) => setTimeout(resolve, 750));
       await player.connect();
       if (snapshot.volume != null) await player.setVolume(snapshot.volume);
       for (const track of snapshot.tracks) await player.queue.add(track);
       const duration = Number(snapshot.current.info?.duration || 0);
       const position = duration > 0 ? Math.min(snapshot.position, Math.max(0, duration - 1000)) : snapshot.position;
-      await player.play({ clientTrack: snapshot.current, position });
+      try {
+        await player.play({ clientTrack: snapshot.current, position });
+      } catch (error) {
+        console.warn(`[music] track object restore failed for ${guildId}: ${error.message || error}`);
+        await player.play({
+          track: {
+            encoded: snapshot.current.encoded,
+            requester: snapshot.current.requester,
+            userData: snapshot.current.userData
+          },
+          position
+        });
+      }
       if (snapshot.paused) await player.pause();
       await refreshPanelMessages(guildId);
       await refreshQueueMessage(guildId);
