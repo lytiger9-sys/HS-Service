@@ -13,13 +13,13 @@ export default {
       { name: "스페인어", value: "ES" },
       { name: "프랑스어", value: "FR" }
     ))
-    .addStringOption((option) => option.setName("목소리").setDescription("Melo TTS 목소리").setRequired(false).setAutocomplete(true)),
+    .addStringOption((option) => option.setName("목소리").setDescription("Edge TTS 목소리").setRequired(false).setAutocomplete(true)),
   async execute(interaction, context) {
     await interaction.deferReply({ ephemeral: true });
     try {
       await context.services.tts.speak(interaction, interaction.options.getString("내용", true), {
-        language: interaction.options.getString("언어") || context.config.meloTtsLanguage,
-        speaker: interaction.options.getString("목소리") || context.config.meloTtsSpeaker
+        language: interaction.options.getString("언어") || "KR",
+        speaker: interaction.options.getString("목소리") || ""
       });
       return interaction.editReply("TTS 재생을 완료했습니다.");
     } catch (error) {

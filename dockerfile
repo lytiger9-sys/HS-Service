@@ -1,7 +1,8 @@
 FROM node:22-bookworm
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openjdk-17-jre-headless python3 python-is-python3 curl \
+  && apt-get install -y --no-install-recommends openjdk-17-jre-headless python3 python3-pip python-is-python3 curl \
+  && pip3 install --no-cache-dir --break-system-packages edge-tts \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

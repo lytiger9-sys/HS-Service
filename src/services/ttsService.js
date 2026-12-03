@@ -1,3 +1,6 @@
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import {
   AudioPlayerStatus,
   VoiceConnectionStatus,
@@ -8,39 +11,41 @@ import {
 } from "@discordjs/voice";
 import ffmpegPath from "ffmpeg-static";
 
+const execFileAsync = promisify(execFile);
 const activeSessions = new Map();
 
-if (ffmpegPath && !process.env.FFMPEG_PATH) {
-  process.env.FFMPEG_PATH = ffmpegPath;
-}
+if (ffmpegPath && !process.env.FFMPEG_PATH) process.env.FFMPEG_PATH = ffmpegPath;
 
 function normalizedText(value) {
   return String(value || "").trim().replace(/\s+/g, " ").slice(0, 500);
 }
 
+function scriptPath() {
+  return fileURLToPath(new URL("../../scripts/edge_tts.py", import.meta.url));
+}
+
+async function runEdgeTts(args, options = {}) {
+  const executable = process.platform === "win32" ? "python" : "python3";
+  return execFileAsync(executable, [scriptPath(), ...args], {
+    maxBuffer: options.maxBuffer || 8 * 1024 * 1024,
+    encoding: options.encoding || "buffer"
+  });
+}
+
 export function createTtsService(context) {
   async function synthesize(text, options = {}) {
-    const endpoint = String(context.config.meloTtsUrl || "").replace(/\/+$/, "");
-    if (!endpoint) throw new Error("Melo TTS API 주소가 설정되지 않았습니다.");
-
-    const headers = { "Content-Type": "application/json" };
-    if (context.config.meloTtsApiKey) headers["X-API-Key"] = context.config.meloTtsApiKey;
-    const response = await fetch(`${endpoint}/tts/generate`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        text,
-        language: options.language || context.config.meloTtsLanguage || "KR",
-        ...((options.speaker || context.config.meloTtsSpeaker) ? { speaker_id: options.speaker || context.config.meloTtsSpeaker } : {}),
-        format: "mp3"
-      }),
-      signal: AbortSignal.timeout(30000)
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`Melo TTS 요청에 실패했습니다. (${response.status})${detail ? ` ${detail.slice(0, 160)}` : ""}`);
-    }
-    return Buffer.from(await response.arrayBuffer());
+    const language = options.language || "KR";
+    const defaultVoices = {
+      KR: "ko-KR-SunHiNeural",
+      EN: "en-US-AriaNeural",
+      JP: "ja-JP-NanamiNeural",
+      ZH: "zh-CN-XiaoxiaoNeural",
+      ES: "es-ES-ElviraNeural",
+      FR: "fr-FR-DeniseNeural"
+    };
+    const voice = options.speaker || defaultVoices[language] || context.config.edgeTtsVoice || defaultVoices.KR;
+    const result = await runEdgeTts(["synthesize", "--text", text, "--voice", voice], { maxBuffer: 16 * 1024 * 1024 });
+    return Buffer.from(result.stdout);
   }
 
   async function speak(interaction, text, options = {}) {
@@ -59,13 +64,11 @@ export function createTtsService(context) {
       selfDeaf: true
     });
     const player = createAudioPlayer();
-    const session = { connection, player };
-    activeSessions.set(interaction.guildId, session);
+    activeSessions.set(interaction.guildId, { connection, player });
 
     try {
       await entersState(connection, VoiceConnectionStatus.Ready, 15000);
-      const resource = createAudioResource(audio);
-      player.play(resource);
+      player.play(createAudioResource(audio));
       connection.subscribe(player);
       await entersState(player, AudioPlayerStatus.Playing, 10000);
       await entersState(player, AudioPlayerStatus.Idle, 120000);
@@ -77,23 +80,19 @@ export function createTtsService(context) {
   }
 
   async function autocomplete(interaction) {
-    const endpoint = String(context.config.meloTtsUrl || "").replace(/\/+$/, "");
-    if (!endpoint) return interaction.respond([]);
-    const language = interaction.options.getString("언어") || context.config.meloTtsLanguage || "KR";
+    const language = interaction.options.getString("언어") || "KR";
+    const localePrefixes = { KR: "ko-", EN: "en-", JP: "ja-", ZH: "zh-", ES: "es-", FR: "fr-" };
     const focused = String(interaction.options.getFocused() || "").toLowerCase();
     try {
-      const response = await fetch(`${endpoint}/tts/voices?language=${encodeURIComponent(language)}`, {
-        headers: context.config.meloTtsApiKey ? { "X-API-Key": context.config.meloTtsApiKey } : {},
-        signal: AbortSignal.timeout(5000)
-      });
-      if (!response.ok) return interaction.respond([]);
-      const payload = await response.json();
-      const entries = Array.isArray(payload) ? payload : payload.voices || payload.speakers || [];
-      const choices = entries.map((entry) => {
-        if (typeof entry === "string") return { name: entry, value: entry };
-        const value = entry.id || entry.name || entry.speaker_id || entry.speaker || "";
-        return value ? { name: String(entry.name || value).slice(0, 100), value: String(value).slice(0, 100) } : null;
-      }).filter(Boolean).filter((entry) => !focused || entry.name.toLowerCase().includes(focused) || entry.value.toLowerCase().includes(focused));
+      const result = await runEdgeTts(["voices"], { maxBuffer: 4 * 1024 * 1024, encoding: "utf8" });
+      const voices = JSON.parse(result.stdout);
+      const choices = voices
+        .filter((voice) => voice.Locale?.toLowerCase().startsWith(localePrefixes[language] || ""))
+        .map((voice) => ({
+          name: `${voice.ShortName} (${voice.Gender || ""})`.slice(0, 100),
+          value: voice.ShortName
+        }))
+        .filter((choice) => !focused || choice.name.toLowerCase().includes(focused) || choice.value.toLowerCase().includes(focused));
       return interaction.respond(choices.slice(0, 25));
     } catch {
       return interaction.respond([]);
