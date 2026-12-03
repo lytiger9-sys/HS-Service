@@ -149,7 +149,27 @@
               <label class="field full">
                 <span>DM 내용</span>
                 <textarea name="welcomeDmMessage" rows="4" data-welcome-preview="dmMessage"><%= settings.welcome.dmMessage %></textarea>
-                <div class="welcome-variable-buttons" data-variable-target="welcomeDmMessage"><button type="button" class="ghost variable-button" data-variable="--">-- <span>실선 추가</span></button><button type="button" class="ghost variable-button" data-variable="{user}">유저</button><button type="button" class="ghost variable-button" data-variable="{guild}">길드</button><button type="button" class="ghost variable-button" data-variable="{totalmember}">총멤버</button></div>
+                <div class="component-tools welcome-component-tools" data-welcome-component-tools data-welcome-component-target="welcomeDmMessage">
+                  <p class="component-tools-title">사용 가능한 기능</p>
+                  <div class="component-tool-list">
+                    <div class="component-tool-row component-tool-row-main">
+                      <button type="button" class="ghost" data-welcome-component-insert="--">-- <span>실선 추가</span></button>
+                      <button type="button" class="ghost" data-welcome-component-insert="[image] ">[image] <span>사진 링크 입력</span></button>
+                      <button type="button" class="ghost" data-welcome-component-insert="[thumbnail] ">[thumbnail] <span>썸네일 링크 입력</span></button>
+                    </div>
+                    <div class="component-tool-row welcome-variable-buttons">
+                      <button type="button" class="ghost variable-button" data-variable="{totalmember}">전체 인원</button>
+                      <button type="button" class="ghost variable-button" data-variable="{user}">유저 멘션</button>
+                      <button type="button" class="ghost variable-button" data-variable="{username}">사용자명</button>
+                      <button type="button" class="ghost variable-button" data-variable="{joinedat}">입장 시간</button>
+                      <button type="button" class="ghost variable-button" data-variable="{joinedrelative}">입장 경과</button>
+                      <button type="button" class="ghost variable-button" data-variable="{accountcreatedat}">계정 생성일</button>
+                      <button type="button" class="ghost variable-button" data-variable="{accountcreatedrelative}">계정 생성 경과</button>
+                      <button type="button" class="ghost variable-button" data-variable="{inviter}">초대자 멘션</button>
+                      <button type="button" class="ghost variable-button" data-variable="{invitername}">초대자명</button>
+                    </div>
+                  </div>
+                </div>
               </label>
               <label class="field">
                 <span>DM 색상</span>
