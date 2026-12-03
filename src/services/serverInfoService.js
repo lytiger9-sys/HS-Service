@@ -49,6 +49,7 @@ export function createServerInfoService(context, guildState) {
       adminCount: administrators.length,
       administrators,
       channels: countableChannels.length,
+      channelEntries: channels ? [...channels.values()].filter(Boolean).map((channel) => ({ id: channel.id, type: channel.type })) : [],
       roles: roles?.size ?? 0,
       ownerTag: owner?.user?.tag ?? "",
       joinOrder: memberList
@@ -72,13 +73,19 @@ export function createServerInfoService(context, guildState) {
   async function getDashboardSnapshot(guild) {
     const state = context.store.snapshotGuild(guild.id);
     const overview = await getOverview(guild);
+    const liveVoiceChannelIds = new Set(
+      (overview.channelEntries || [])
+        .filter((channel) => channel.type === ChannelType.GuildVoice)
+        .map((channel) => channel.id)
+    );
+    const now = Date.now();
 
     return {
       guild,
       ...overview,
       recentPunishments: state?.punishments?.slice(0, 5) ?? [],
-      activePolls: Object.values(state?.polls ?? {}).filter((poll) => poll?.messageId),
-      tempChannels: Object.values(state?.tempChannels ?? {})
+      activePolls: Object.values(state?.polls ?? {}).filter((poll) => poll?.messageId && !poll.expired && (!poll.expiresAt || Date.parse(poll.expiresAt) > now)),
+      tempChannels: Object.values(state?.tempChannels ?? {}).filter((channel) => liveVoiceChannelIds.has(channel.channelId))
     };
   }
 
