@@ -71,6 +71,10 @@ export function createTtsService(context) {
     console.log(`[tts] synthesized guild=${interaction.guildId} bytes=${audio.length}`);
     const musicSnapshot = await context.services.music?.suspendForTts?.(interaction.guildId);
     console.log(`[tts] music suspended guild=${interaction.guildId} active=${Boolean(musicSnapshot)}`);
+    if (musicSnapshot) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      console.log(`[tts] voice handoff settled guild=${interaction.guildId}`);
+    }
     let session = activeSessions.get(interaction.guildId);
     const existingStatus = session?.connection?.state?.status;
     if (session && existingStatus !== VoiceConnectionStatus.Ready) {
