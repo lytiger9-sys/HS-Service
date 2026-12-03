@@ -96,12 +96,18 @@
         <button class="ghost" type="button" data-embed-send data-send-url="/guild/<%= guild.id %>/embed/send">지금 전송</button>
       </div>
       <div class="embed-template-save">
+        <input type="hidden" name="embedLoadedTemplateId" value="" data-embed-loaded-template-id />
         <label class="field">
           <span>템플릿 이름</span>
           <input type="text" name="embedTemplateName" maxlength="80" placeholder="예: 주간 공지" />
         </label>
-        <button class="ghost" type="submit" formaction="/guild/<%= guild.id %>/embed/templates" formmethod="post">템플릿으로 저장</button>
+        <div class="embed-template-save-actions">
+          <button class="ghost" type="button" data-embed-new>새 공지 작성</button>
+          <button class="ghost" type="submit" formaction="/guild/<%= guild.id %>/embed/templates" formmethod="post">새 템플릿 저장</button>
+          <button class="ghost" type="submit" formaction="" formmethod="post" data-embed-template-overwrite disabled>템플릿 덮어쓰기</button>
+        </div>
       </div>
+      <p class="muted embed-template-edit-status" data-embed-template-status>새 공지 작성 중입니다. 템플릿은 별도로 저장됩니다.</p>
     </form>
   </article>
 

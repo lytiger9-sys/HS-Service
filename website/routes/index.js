@@ -1,5 +1,5 @@
 import express from "express";
-import { buildDashboardViewModel } from "../lib/dashboardData.js";
+import { buildDashboardViewModel, getDashboardSections } from "../lib/dashboardData.js";
 import { getAccessMessage, getAllowedGuild, resolveDashboardAccess, resolveRequestAccess } from "../lib/dashboardAccess.js";
 import { getPlanDefinition, PLAN_DEFINITIONS, PLAN_LABELS, PLAN_TAB_LABELS } from "../../src/config/plans.js";
 import { commandMap } from "../../src/bot/commands/index.js";
@@ -274,11 +274,12 @@ export function createIndexRouter(context) {
           : null;
         const access = await resolveDashboardAccess(context, req.user?.id, sessionLicense ? req.session.activeGuildId : undefined);
         if (access.allowed) {
-          const viewModel = await buildDashboardViewModel(context, access.guild, access.plan, Boolean(sessionLicense));
           const requestedSection = typeof req.query.section === "string" ? req.query.section : "";
-          const activeSection = viewModel.sections.some((section) => section.id === requestedSection)
+          const availableSections = getDashboardSections(access.plan, Boolean(sessionLicense));
+          const activeSection = availableSections.some((section) => section.id === requestedSection)
             ? requestedSection
             : "overview";
+          const viewModel = await buildDashboardViewModel(context, access.guild, access.plan, Boolean(sessionLicense), { section: activeSection });
           const dashboardLocals = {
             ...viewModel,
             currentUser: req.user,
@@ -331,11 +332,12 @@ export function createIndexRouter(context) {
       }
 
       const plan = getPlanDefinition(activeLicense.plan);
-      const viewModel = await buildDashboardViewModel(context, access.guild, plan.id, true);
       const requestedSection = typeof req.query.section === "string" ? req.query.section : "";
-      const activeSection = viewModel.sections.some((section) => section.id === requestedSection)
+      const availableSections = getDashboardSections(plan.id, true);
+      const activeSection = availableSections.some((section) => section.id === requestedSection)
         ? requestedSection
         : "overview";
+      const viewModel = await buildDashboardViewModel(context, access.guild, plan.id, true, { section: activeSection });
       return res.render("dashboard", {
         ...viewModel,
         currentUser: req.user,

@@ -30,14 +30,14 @@
 
   <nav class="sidebar-nav">
     <% sections.forEach((section, index) => { %>
-      <button type="button" class="sidebar-tab <%= activeSection === section.id ? 'is-active' : '' %>" data-tab="<%= section.id %>">
+      <a class="sidebar-tab <%= activeSection === section.id ? 'is-active' : '' %>" data-tab="<%= section.id %>" href="/?section=<%= encodeURIComponent(section.id) %>">
         <span class="nav-index"><%= String(index + 1).padStart(2, "0") %></span>
         <span class="nav-copy">
           <strong class="nav-label"><%= section.label %></strong>
           <span class="nav-description"><%= section.description %></span>
         </span>
         <span class="nav-arrow">&rarr;</span>
-      </button>
+      </a>
     <% }) %>
   </nav>
 </aside>

@@ -496,6 +496,38 @@ export function createApiRouter(context) {
     }
   });
 
+  router.post("/:guildId/embed/templates/:templateId/update", async (req, res, next) => {
+    try {
+      const { guildId, templateId } = req.params;
+      const access = await resolveRequestAdministrator(context, req, guildId);
+      if (!access.allowed) return res.status(403).send("서버 관리자만 임베드 템플릿을 관리할 수 있습니다.");
+      const featureAccess = await requireFeature(context, guildId, "embed");
+      if (!featureAccess.allowed) return res.status(403).send(featureAccess.message);
+      const settings = await context.services.settings.getSettings(guildId);
+      const templates = Array.isArray(settings.embed?.templates) ? settings.embed.templates : [];
+      const template = templates.find((entry) => String(entry.id) === String(templateId));
+      if (!template) return res.status(404).json({ ok: false, message: "템플릿을 찾을 수 없습니다." });
+      Object.assign(template, {
+        destinationType: req.body.embedDestinationType === "webhook" ? "webhook" : "channel",
+        channelId: readDiscordId(req.body.embedChannelId),
+        webhookUrl: normalizeWebhookUrl(req.body.embedWebhookUrl),
+        scheduleEnabled: readBoolean(req.body.embedScheduleEnabled),
+        scheduleIntervalMinutes: readDuration(req.body.embedScheduleIntervalMinutes, "60분", { defaultUnit: "days", storageUnit: "minutes", minMinutes: 1, maxMinutes: 10080, fieldLabel: "자동 전송 주기" }),
+        title: readText(req.body.embedTitle, "", 256),
+        color: /^#[0-9a-f]{6}$/i.test(req.body.embedColor || "") ? req.body.embedColor : "#1a1d23",
+        componentsBody: readText(req.body.embedComponentsBody, "", 8000),
+        footer: readText(req.body.embedFooter, "", 2048),
+        updatedAt: new Date().toISOString()
+      });
+      await context.services.settings.updateSettings(guildId, { embed: { templates } });
+      return wantsJson(req)
+        ? res.json({ ok: true, message: "템플릿을 덮어썼습니다.", partialUrl: `/?section=embed`, partialTargets: ["embed"] })
+        : res.redirect("/?section=embed");
+    } catch (error) {
+      return wantsJson(req) ? res.status(400).json({ ok: false, message: error.message || "임베드 템플릿 덮어쓰기에 실패했습니다." }) : next(error);
+    }
+  });
+
   router.post("/:guildId/embed/templates/:templateId/rename", async (req, res, next) => {
     try {
       const { guildId, templateId } = req.params;

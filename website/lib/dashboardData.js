@@ -76,6 +76,13 @@ function buildSections() {
   ];
 }
 
+export function getDashboardSections(planId = "pro", licenseSession = false) {
+  return [
+    ...buildSections().filter((section) => planHasFeature(planId, section.id)),
+    ...(licenseSession ? [{ id: "license", label: "라이선스 현황", description: "연결 상태 및 만료일" }] : [])
+  ];
+}
+
 function normalizeStaffSettings(settings = {}) {
   return {
     enabled: true,
@@ -92,18 +99,26 @@ function normalizeStaffSettings(settings = {}) {
   };
 }
 
-export async function buildDashboardViewModel(context, guild, planId = "pro", licenseSession = false) {
+export async function buildDashboardViewModel(context, guild, planId = "pro", licenseSession = false, { section = "overview" } = {}) {
+  const needsOverview = ["overview", "administrators"].includes(section);
+  const needsPolls = section === "polls";
+  const needsTempChannels = false;
+  const needsStalePartners = section === "partner";
+  const needsShop = section === "shop";
+  const needsEvents = section === "events";
+  const needsLicenses = ["partner", "license"].includes(section);
+  const needsOpenTickets = section === "ticket";
   const [overview, settings, notes, polls, tempChannels, stalePartners, shop, events, allLicenses, openTicketCount] = await Promise.all([
-    context.services.serverInfo.getDashboardSnapshot(guild),
+    needsOverview ? context.services.serverInfo.getDashboardSnapshot(guild) : Promise.resolve({ administrators: [] }),
     context.services.settings.getSettings(guild.id),
-    context.services.notes.listNotes(guild.id),
-    context.services.polls.listPolls(guild.id),
-    context.services.tempChannels.listTempChannels(guild.id),
-    context.services.partners.listStale(guild.id),
-    context.services.shop.getShop(guild.id),
-    context.services.events.list(guild.id),
-    context.services.licenses.list(),
-    context.services.tickets.getOpenTicketCount(guild.id)
+    Promise.resolve([]),
+    needsPolls ? context.services.polls.listPolls(guild.id) : Promise.resolve([]),
+    needsTempChannels ? context.services.tempChannels.listTempChannels(guild.id) : Promise.resolve([]),
+    needsStalePartners ? context.services.partners.listStale(guild.id) : Promise.resolve([]),
+    needsShop ? context.services.shop.getShop(guild.id) : Promise.resolve(null),
+    needsEvents ? context.services.events.list(guild.id) : Promise.resolve([]),
+    needsLicenses ? context.services.licenses.list() : Promise.resolve([]),
+    needsOpenTickets ? context.services.tickets.getOpenTicketCount(guild.id) : Promise.resolve(0)
   ]);
 
   const administrators = (overview.administrators || [])
@@ -227,10 +242,7 @@ export async function buildDashboardViewModel(context, guild, planId = "pro", li
   return {
     botName: context.config.botName,
     guild,
-    sections: [
-      ...buildSections().filter((section) => planHasFeature(planId, section.id)),
-      ...(licenseSession ? [{ id: "license", label: "라이선스 현황", description: "연결 상태 및 만료일" }] : [])
-    ],
+    sections: getDashboardSections(planId, licenseSession),
     activeSection: "overview",
     plan: getPlanDefinition(planId),
     planId,

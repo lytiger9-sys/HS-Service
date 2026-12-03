@@ -22,6 +22,12 @@ function normalizeTab(tabName) {
   return tabName && availableTabs.has(tabName) ? tabName : defaultTab;
 }
 
+function navigateToTab(tabName) {
+  const nextTab = normalizeTab(tabName);
+  const target = sidebarTabs.find((button) => button.dataset.tab === nextTab);
+  if (target?.href) window.location.assign(target.href);
+}
+
 function scrollToTop() {
   window.scrollTo({
     top: 0,
@@ -98,11 +104,7 @@ function renderSearchResults(query) {
     result.className = "sidebar-search-result";
     result.innerHTML = `<strong>${button.querySelector(".nav-label")?.textContent || ""}</strong><span>${button.querySelector(".nav-description")?.textContent || ""}</span>`;
     result.addEventListener("click", () => {
-      const tab = normalizeTab(button.dataset.tab);
-      activateTab(tab, { scroll: true });
-      searchInput.value = "";
-      renderSearchResults("");
-      searchInput.focus();
+      navigateToTab(button.dataset.tab);
     });
     searchResults.appendChild(result);
   });
@@ -348,6 +350,10 @@ function setupEmbedPanel(root = document) {
   const webhookField = form.querySelector("[data-embed-webhook-field]");
   const webhookInput = form.querySelector('[name="embedWebhookUrl"]');
   const sendButton = form.querySelector("[data-embed-send]");
+  const newNoticeButton = form.querySelector("[data-embed-new]");
+  const overwriteButton = form.querySelector("[data-embed-template-overwrite]");
+  const loadedTemplateId = form.querySelector("[data-embed-loaded-template-id]");
+  const templateStatus = form.querySelector("[data-embed-template-status]");
   const modeSelect = form.querySelector("[data-embed-mode]");
   const titleInput = form.querySelector('[data-embed-preview="title"]');
   const descriptionInput = form.querySelector('[data-embed-preview="description"]');
@@ -519,6 +525,15 @@ function setupEmbedPanel(root = document) {
         input.dispatchEvent(new Event("input", { bubbles: true }));
         input.dispatchEvent(new Event("change", { bubbles: true }));
       };
+      const templateId = template.dataset.templateId || "";
+      const templateName = template.dataset.templateName || "이름 없는 템플릿";
+      form.dataset.loadedTemplateId = templateId;
+      if (loadedTemplateId) loadedTemplateId.value = templateId;
+      if (templateStatus) templateStatus.textContent = `불러온 템플릿: ${templateName} · 덮어쓰기는 별도 버튼으로 실행됩니다.`;
+      if (overwriteButton) {
+        overwriteButton.disabled = !templateId;
+        overwriteButton.formAction = `/guild/${encodeURIComponent(document.body.dataset.guildId || "")}/embed/templates/${encodeURIComponent(templateId)}/update`;
+      }
       setValue("embedDestinationType", template.dataset.templateDestination || "channel");
       setValue("embedChannelId", template.dataset.templateChannel || "");
       setValue("embedWebhookUrl", template.dataset.templateWebhook || "");
@@ -546,6 +561,22 @@ function setupEmbedPanel(root = document) {
       }
       if (renameInput) renameInput.value = nextName.trim();
     });
+  });
+
+  newNoticeButton?.addEventListener("click", () => {
+    form.reset();
+    form.dataset.loadedTemplateId = "";
+    if (loadedTemplateId) loadedTemplateId.value = "";
+    if (templateStatus) templateStatus.textContent = "새 공지 작성 중입니다. 템플릿은 별도로 저장됩니다.";
+    if (overwriteButton) {
+      overwriteButton.disabled = true;
+      overwriteButton.formAction = "";
+    }
+    destinationSelect?.dispatchEvent(new Event("change", { bubbles: true }));
+    modeSelect?.dispatchEvent(new Event("change", { bubbles: true }));
+    updatePreview();
+    showToast("새 공지 작성 상태로 되돌렸습니다.");
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 }
 
@@ -787,23 +818,9 @@ function setupShopPanel(root = document) {
 }
 
 function setupTabs() {
-  const activeFromDom = normalizeTab(document.querySelector(".sidebar-tab.is-active")?.dataset.tab || defaultTab);
-  const hashTab = decodeURIComponent(window.location.hash.slice(1));
-  activateTab(availableTabs.has(hashTab) ? hashTab : activeFromDom, { persist: false });
-
-  window.addEventListener("hashchange", () => {
-    const nextTab = decodeURIComponent(window.location.hash.slice(1));
-    if (availableTabs.has(nextTab)) {
-      activateTab(nextTab, { persist: false, scroll: true });
-    }
-  });
-
-  sidebarTabs.forEach((button) => {
-    button.addEventListener("click", () => {
-      const nextTab = normalizeTab(button.dataset.tab);
-      activateTab(nextTab, { scroll: true });
-    });
-  });
+  sidebarTabs.forEach((button) => button.addEventListener("click", () => {
+    button.setAttribute("aria-current", "page");
+  }));
 }
 
 function setupSearch() {
@@ -826,10 +843,7 @@ function setupSearch() {
     }
 
     event.preventDefault();
-    const nextTab = normalizeTab(matches[0].dataset.tab);
-    activateTab(nextTab, { scroll: true });
-    searchInput.value = "";
-    renderSearchResults("");
+    navigateToTab(matches[0].dataset.tab);
   });
 }
 

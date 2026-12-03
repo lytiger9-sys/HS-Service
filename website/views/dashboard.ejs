@@ -7,6 +7,7 @@
       <% const panelClass = (panel) => `dashboard-panel${activeSection === panel ? '' : ' is-hidden'}`; %>
       <div class="save-toast" data-save-toast hidden aria-live="polite"></div>
 
+      <% if (activeSection === 'overview') { %>
       <section class="<%= panelClass('overview') %>" data-panel="overview">
         <section class="hero card">
         <div class="hero-top">
@@ -70,12 +71,16 @@
         </article>
         </section>
       </section>
+      <% } %>
 
+      <% if (activeSection === 'administrators') { %>
       <section class="panel-stack <%= panelClass('administrators') %>" data-panel="administrators">
         <%- include('partials/admins-panel', { guild, administrators, staffMembers, settings, formatDate }) %>
         <%- include('partials/staff-panel', { guild, channels, settings, staffMembers, staffCounts, formatDate }) %>
       </section>
+      <% } %>
 
+      <% if (activeSection === 'welcome') { %>
       <section class="panel-stack <%= panelClass('welcome') %>" data-panel="welcome">
         <article class="card section-panel">
           <div class="section-head">
@@ -181,9 +186,13 @@
         </article>
 
       </section>
+      <% } %>
 
+      <% if (activeSection === 'ticket') { %>
       <%- include('partials/ticket-panel', { guild, channels, settings, openTicketCount: typeof openTicketCount === 'number' ? openTicketCount : 0, panelClass }) %>
+      <% } %>
 
+      <% if (activeSection === 'security') { %>
       <section class="panel-stack <%= panelClass('security') %>" data-panel="security">
         <article class="card section-panel">
           <div class="section-head">
@@ -239,7 +248,9 @@
           </form>
         </article>
       </section>
+      <% } %>
 
+      <% if (activeSection === 'voice') { %>
       <section class="panel-stack <%= panelClass('voice') %>" data-panel="voice">
         <article class="card section-panel">
           <div class="section-head">
@@ -277,13 +288,16 @@
           </form>
         </article>
       </section>
+      <% } %>
 
-
+      <% if (activeSection === 'embed') { %>
             <%- include('partials/embed-panel', { guild, channels, roles, settings, panelClass }) %>
-      <% if (sections.some((section) => section.id === 'noticeDm')) { %>
+      <% } %>
+      <% if (activeSection === 'noticeDm' && sections.some((section) => section.id === 'noticeDm')) { %>
         <%- include('partials/notice-dm-panel', { guild, roles, settings, panelClass }) %>
       <% } %>
 
+      <% if (activeSection === 'polls') { %>
       <section class="panel-stack <%= panelClass('polls') %>" data-panel="polls">
         <article class="card section-panel">
           <div class="section-head">
@@ -388,14 +402,27 @@
         </article>
 
       </section>
+      <% } %>
 
+      <% if (activeSection === 'events') { %>
       <%- include('partials/events-panel', { guild, channels, settings, events, panelClass, formatDate }) %>
+      <% } %>
+      <% if (activeSection === 'logs') { %>
       <%- include('partials/logs-panel', { guild, channels, settings, panelClass }) %>
+      <% } %>
+      <% if (activeSection === 'nickname') { %>
       <%- include('partials/nickname-panel', { guild, roles, settings, panelClass }) %>
+      <% } %>
+      <% if (activeSection === 'shop') { %>
             <%- include('partials/shop-panel', { guild, channels, shop, panelClass }) %>
+      <% } %>
+      <% if (activeSection === 'purchaseFeedback') { %>
       <%- include('partials/purchase-feedback-panel', { guild, channels, settings, panelClass }) %>
+      <% } %>
+      <% if (activeSection === 'partner') { %>
       <%- include('partials/partner-panel', { guild, channels, settings, stalePartners, bannerLicenses, panelClass, formatDate, issuedBannerKey, bannerError }) %>
-      <% if (licenseSession) { %>
+      <% } %>
+      <% if (activeSection === 'license' && licenseSession) { %>
         <%- include('partials/license-panel', { guild, plan, licenseStatus, panelClass, formatDate }) %>
       <% } %>
 
@@ -403,6 +430,7 @@
   </div>
 
   <script>
+    document.body.dataset.guildId = "<%= guild.id %>";
     window.dashboardSettings = <%- JSON.stringify(settings) %>;
     window.dashboardPlan = <%- JSON.stringify({ id: planId, allowFeatureToggle }) %>;
   </script>
