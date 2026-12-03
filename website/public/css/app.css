@@ -3023,6 +3023,8 @@ html[data-theme="dark"] .dashboard-page .poll-action-delete:hover, html[data-the
 
 .embed-template-save { margin-top: 18px; }
 .embed-template-save .field { flex: 1 1 260px; margin: 0; }
+.embed-format-row { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+.embed-format-row > div { display: grid; gap: 8px; }
 .embed-template-save-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .embed-template-edit-status { margin: 10px 0 0; }
 .dashboard-loading { min-height: 280px; display: grid; place-items: center; align-content: center; gap: 14px; color: var(--muted); text-align: center; }
@@ -3030,6 +3032,13 @@ html[data-theme="dark"] .dashboard-page .poll-action-delete:hover, html[data-the
 .button-status-spinner { display: inline-block; width: .8em; height: .8em; margin-right: .45em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.08em; animation: dashboard-loading-spin .8s linear infinite; }
 .dashboard-loading-error { color: var(--danger, #b94a48); }
 @keyframes dashboard-loading-spin { to { transform: rotate(360deg); } }
+.embed-template-overwrite-dialog { width: min(460px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--control-border); border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 70px rgba(0,0,0,.3); }
+.embed-template-overwrite-dialog::backdrop { background: rgba(8,10,12,.62); backdrop-filter: blur(5px); }
+.embed-template-overwrite-dialog form { display: grid; gap: 14px; }
+.embed-template-overwrite-dialog .section-head { margin: 0; }
+.embed-template-overwrite-dialog h3 { margin: 0; }
+.embed-template-overwrite-list { display: grid; gap: 8px; max-height: 360px; overflow-y: auto; }
+.embed-template-overwrite-option { justify-content: flex-start; width: 100%; text-align: left; }
 .embed-template-list { display: grid; gap: 10px; }
 .embed-template-item { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px; border: 1px solid var(--hairline); background: rgba(255,255,255,.42); }
 .embed-template-copy { display: grid; gap: 5px; min-width: 0; }
@@ -3041,6 +3050,7 @@ html[data-theme="dark"] .dashboard-page .poll-action-delete:hover, html[data-the
   .license-server-tools { grid-template-columns: 1fr; }
   .license-server-actions { align-items: flex-start; flex-direction: column; }
   .embed-template-item { align-items: flex-start; flex-direction: column; }
+  .embed-format-row { align-items: stretch; flex-direction: column; }
 }
 @media (max-width: 720px) {
   .license-page .license-feature-grid,

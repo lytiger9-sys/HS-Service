@@ -561,10 +561,6 @@ function setupEmbedPanel(root = document) {
       form.dataset.loadedTemplateId = templateId;
       if (loadedTemplateId) loadedTemplateId.value = templateId;
       if (templateStatus) templateStatus.textContent = `불러온 템플릿: ${templateName} · 덮어쓰기는 별도 버튼으로 실행됩니다.`;
-      if (overwriteButton) {
-        overwriteButton.disabled = !templateId;
-        overwriteButton.formAction = `/guild/${encodeURIComponent(document.body.dataset.guildId || "")}/embed/templates/${encodeURIComponent(templateId)}/update`;
-      }
       setValue("embedDestinationType", template.dataset.templateDestination || "channel");
       setValue("embedChannelId", template.dataset.templateChannel || "");
       setValue("embedWebhookUrl", template.dataset.templateWebhook || "");
@@ -596,15 +592,38 @@ function setupEmbedPanel(root = document) {
     });
   });
 
+  const overwriteDialog = root.querySelector("[data-embed-overwrite-dialog]");
+  const overwriteList = overwriteDialog?.querySelector("[data-embed-overwrite-list]");
+  overwriteButton?.addEventListener("click", (event) => {
+    event.preventDefault();
+    const templates = Array.from(root.querySelectorAll("[data-embed-template]"));
+    if (!templates.length) {
+      showToast("저장된 템플릿이 없습니다.");
+      return;
+    }
+    overwriteList.replaceChildren();
+    templates.forEach((template) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "ghost embed-template-overwrite-option";
+      option.textContent = template.dataset.templateName || "이름 없는 템플릿";
+      option.addEventListener("click", () => {
+        const templateId = template.dataset.templateId || "";
+        overwriteButton.formAction = `/guild/${encodeURIComponent(document.body.dataset.guildId || "")}/embed/templates/${encodeURIComponent(templateId)}/update`;
+        overwriteDialog.close();
+        form.requestSubmit(overwriteButton);
+      });
+      overwriteList.append(option);
+    });
+    overwriteDialog.showModal();
+  });
+
   newNoticeButton?.addEventListener("click", () => {
     form.reset();
     form.dataset.loadedTemplateId = "";
     if (loadedTemplateId) loadedTemplateId.value = "";
     if (templateStatus) templateStatus.textContent = "새 공지 작성 중입니다. 템플릿은 별도로 저장됩니다.";
-    if (overwriteButton) {
-      overwriteButton.disabled = true;
-      overwriteButton.formAction = "";
-    }
+    if (overwriteButton) overwriteButton.formAction = "";
     destinationSelect?.dispatchEvent(new Event("change", { bubbles: true }));
     modeSelect?.dispatchEvent(new Event("change", { bubbles: true }));
     updatePreview();

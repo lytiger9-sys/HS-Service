@@ -13,9 +13,9 @@
     </div>
     <form class="settings-form" id="embed-settings-form" method="post" action="/guild/<%= guild.id %>/settings/embed" data-embed-form data-toast-form="true">
       <div class="form-grid">
-        <div class="field full">
-          <span>전송 형식</span>
-          <strong>Components V2</strong>
+        <div class="field full embed-format-row">
+          <div><span>전송 형식</span><strong>Components V2</strong></div>
+          <button class="ghost" type="button" data-embed-new>새 공지 작성</button>
         </div>
         <label class="field full">
           <span>전송 대상</span>
@@ -106,14 +106,20 @@
           <input type="text" name="embedTemplateName" maxlength="80" placeholder="예: 주간 공지" />
         </label>
         <div class="embed-template-save-actions">
-          <button class="ghost" type="button" data-embed-new>새 공지 작성</button>
           <button class="ghost" type="submit" formaction="/guild/<%= guild.id %>/embed/templates" formmethod="post">새 템플릿 저장</button>
-          <button class="ghost" type="submit" formaction="" formmethod="post" data-embed-template-overwrite disabled>템플릿 덮어쓰기</button>
+          <button class="ghost" type="submit" formaction="" formmethod="post" data-embed-template-overwrite>템플릿 덮어쓰기</button>
         </div>
       </div>
       <p class="muted embed-template-edit-status" data-embed-template-status>새 공지 작성 중입니다. 템플릿은 별도로 저장됩니다.</p>
     </form>
   </article>
+  <dialog class="embed-template-overwrite-dialog" data-embed-overwrite-dialog>
+    <form method="dialog">
+      <div class="section-head"><div><p class="eyebrow">Template</p><h3>덮어쓸 템플릿 선택</h3></div><button class="ghost" value="cancel" aria-label="닫기">닫기</button></div>
+      <p class="muted">현재 편집 중인 내용을 선택한 템플릿에 덮어씁니다.</p>
+      <div class="embed-template-overwrite-list" data-embed-overwrite-list></div>
+    </form>
+  </dialog>
 
   <article class="card section-panel embed-template-card">
     <div class="section-head">
