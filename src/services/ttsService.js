@@ -72,7 +72,13 @@ export function createTtsService(context) {
     const musicSnapshot = await context.services.music?.suspendForTts?.(interaction.guildId);
     console.log(`[tts] music suspended guild=${interaction.guildId} active=${Boolean(musicSnapshot)}`);
     let session = activeSessions.get(interaction.guildId);
-    if (!session || session.connection.state.status === VoiceConnectionStatus.Destroyed) {
+    const existingStatus = session?.connection?.state?.status;
+    if (session && existingStatus !== VoiceConnectionStatus.Ready) {
+      session.connection.destroy();
+      activeSessions.delete(interaction.guildId);
+      session = null;
+    }
+    if (!session) {
       const connection = joinVoiceChannel({
         channelId: channel.id,
         guildId: interaction.guildId,
@@ -99,6 +105,8 @@ export function createTtsService(context) {
       console.log(`[tts] playback finished guild=${interaction.guildId}`);
     } catch (error) {
       console.error(`[tts] playback failed guild=${interaction.guildId}:`, error.stack || error);
+      session.connection.destroy();
+      activeSessions.delete(interaction.guildId);
       throw error;
     } finally {
       player.stop(true);
