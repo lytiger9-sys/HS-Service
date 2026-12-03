@@ -8,6 +8,7 @@ import {
   createAudioPlayer,
   createAudioResource,
   entersState,
+  getVoiceConnection,
   joinVoiceChannel
 } from "@discordjs/voice";
 import ffmpegPath from "ffmpeg-static";
@@ -43,6 +44,8 @@ export function createTtsService(context) {
       session.connection.destroy();
       activeSessions.delete(String(guildId));
     }
+    const registered = getVoiceConnection(String(guildId));
+    if (registered) registered.destroy();
     speakingGuilds.delete(String(guildId));
     localVoiceGuilds.delete(String(guildId));
   }
@@ -88,6 +91,11 @@ export function createTtsService(context) {
       console.log(`[tts] voice handoff settled guild=${interaction.guildId}`);
     }
     let session = activeSessions.get(interaction.guildId);
+    const registered = getVoiceConnection(String(interaction.guildId));
+    if (registered && registered !== session?.connection) {
+      registered.destroy();
+      session = null;
+    }
     const existingStatus = session?.connection?.state?.status;
     if (session && existingStatus !== VoiceConnectionStatus.Ready) {
       session.connection.destroy();
