@@ -64,8 +64,8 @@
             <% featureControls.forEach((feature) => { %>
               <label class="field toggle"><input type="checkbox" name="feature_<%= feature.id %>" value="on" <%= feature.banned ? '' : 'checked' %> /><span><%= feature.label %></span></label>
             <% }) %>
+            <label class="field toggle"><input type="checkbox" name="otherCommandsEnabled" value="on" <%= otherCommandsEnabled ? 'checked' : '' %> /><span>탭에 연결되지 않은 기타 명령어 허용</span></label>
           </div>
-          <label class="field toggle"><input type="checkbox" name="otherCommandsEnabled" value="on" <%= otherCommandsEnabled ? 'checked' : '' %> /><span>탭에 연결되지 않은 기타 명령어 허용</span></label>
           <button class="primary" type="submit">점검 모드 설정 저장</button>
         </form>
       </section>
