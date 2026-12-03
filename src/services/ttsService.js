@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -16,7 +15,6 @@ import ffmpegPath from "ffmpeg-static";
 const execFileAsync = promisify(execFile);
 const activeSessions = new Map();
 const speakingGuilds = new Set();
-const audioFiles = new Map();
 
 if (ffmpegPath && !process.env.FFMPEG_PATH) process.env.FFMPEG_PATH = ffmpegPath;
 
@@ -37,17 +35,6 @@ async function runEdgeTts(args, options = {}) {
 }
 
 export function createTtsService(context) {
-  function registerAudio(audio) {
-    const token = randomUUID();
-    audioFiles.set(token, audio);
-    setTimeout(() => audioFiles.delete(token), 120000).unref?.();
-    return token;
-  }
-
-  function getAudio(token) {
-    return audioFiles.get(String(token)) || null;
-  }
-
   async function synthesize(text, options = {}) {
     const language = options.language || "KR";
     const defaultVoices = {
@@ -80,11 +67,7 @@ export function createTtsService(context) {
     const normalized = normalizedText(text);
     if (!normalized) throw new Error("읽을 내용을 입력해 주세요.");
     const audio = await synthesize(normalized, options);
-    const token = registerAudio(audio);
-    const baseUrl = String(context.config.ttsAudioBaseUrl || `http://127.0.0.1:${context.config.webPort}`).replace(/\/+$/, "");
-    const audioUrl = `${baseUrl}/internal/tts/${token}.mp3`;
-    const playedThroughMusic = await context.services.music?.playTts?.(interaction.guildId, audioUrl);
-    if (playedThroughMusic) return;
+    const musicSnapshot = await context.services.music?.suspendForTts?.(interaction.guildId);
     let session = activeSessions.get(interaction.guildId);
     if (!session || session.connection.state.status === VoiceConnectionStatus.Destroyed) {
       const connection = joinVoiceChannel({
@@ -112,6 +95,14 @@ export function createTtsService(context) {
     } finally {
       player.stop(true);
       speakingGuilds.delete(interaction.guildId);
+      if (musicSnapshot) {
+        const ttsSession = activeSessions.get(interaction.guildId);
+        ttsSession?.connection.destroy();
+        activeSessions.delete(interaction.guildId);
+        await context.services.music?.resumeAfterTts?.(interaction.guildId, musicSnapshot).catch((error) => {
+          console.error(`[tts] music restore failed for ${interaction.guildId}:`, error.message || error);
+        });
+      }
     }
   }
 
@@ -135,5 +126,5 @@ export function createTtsService(context) {
     }
   }
 
-  return { speak, autocomplete, getAudio };
+  return { speak, autocomplete };
 }

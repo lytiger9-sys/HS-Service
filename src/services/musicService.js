@@ -233,87 +233,13 @@ export function createMusicService(context) {
     await refreshQueueMessage(guildId);
   }
 
-  function waitForTtsTrack(player, trackUri) {
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        cleanup();
-        reject(new Error("TTS 트랙 재생 시간이 초과되었습니다."));
-      }, 120000);
-      const cleanup = () => {
-        clearTimeout(timer);
-        manager.off("trackEnd", onEnd);
-        manager.off("trackError", onError);
-        manager.off("trackStuck", onStuck);
-      };
-      const isTarget = (track) => track?.info?.uri === trackUri;
-      const onEnd = (endedPlayer, track) => {
-        if (endedPlayer !== player || !isTarget(track)) return;
-        cleanup();
-        resolve();
-      };
-      const onError = (failedPlayer, track, error) => {
-        if (failedPlayer !== player || !isTarget(track)) return;
-        cleanup();
-        reject(new Error(error?.message || "TTS 트랙 재생에 실패했습니다."));
-      };
-      const onStuck = (stuckPlayer, track) => {
-        if (stuckPlayer !== player || !isTarget(track)) return;
-        cleanup();
-        reject(new Error("TTS 트랙 재생이 멈췄습니다."));
-      };
-      manager.on("trackEnd", onEnd);
-      manager.on("trackError", onError);
-      manager.on("trackStuck", onStuck);
-    });
-  }
-
-  async function playTts(guildId, audioUrl) {
-    const player = manager?.getPlayer?.(guildId);
-    const current = player?.queue?.current;
-    if (!player || !current) return false;
-
-    const snapshot = {
-      current,
-      tracks: [...(player.queue?.tracks || [])],
-      position: Math.max(0, Number(player.position || 0)),
-      paused: player.paused === true
-    };
-    let restored = false;
-    try {
-      await player.queue.splice(0, player.queue.tracks.length);
-      const result = await withTimeout(
-        player.search(audioUrl, { id: "tts", username: "VC TTS" }),
-        "TTS 음성 트랙을 불러오지 못했습니다."
-      );
-      const ttsTrack = result?.tracks?.[0];
-      if (!ttsTrack) throw new Error("TTS 음성 트랙을 찾지 못했습니다.");
-      const finished = waitForTtsTrack(player, ttsTrack.info?.uri || audioUrl);
-      await player.play({ clientTrack: ttsTrack });
-      await finished;
-    } finally {
-      await player.queue.splice(0, player.queue.tracks.length).catch(() => {});
-      try {
-        await player.queue.add(snapshot.tracks);
-        const duration = Number(snapshot.current.info?.duration || 0);
-        const position = duration > 0 ? Math.min(snapshot.position, Math.max(0, duration - 1000)) : snapshot.position;
-        await player.play({ clientTrack: snapshot.current, position });
-        if (snapshot.paused) await player.pause();
-        restored = true;
-        await refreshPanelMessages(guildId);
-        await refreshQueueMessage(guildId);
-      } finally {
-        if (!restored) console.error(`[music] failed to restore music after TTS (${guildId})`);
-      }
-    }
-    return true;
-  }
-
   async function suspendForTts(guildId) {
     const player = manager?.getPlayer?.(guildId);
     const current = player?.queue?.current;
     if (!player || !current) return null;
 
     const snapshot = {
+      player,
       current: {
         encoded: current.encoded,
         info: current.info,
@@ -327,7 +253,7 @@ export function createMusicService(context) {
       volume: player.volume,
       paused: player.paused === true
     };
-    await player.destroy("temporarily stopped for TTS");
+    if (!snapshot.paused) await player.pause();
     await refreshPanelMessages(guildId);
     await refreshQueueMessage(guildId);
     return snapshot;
@@ -335,6 +261,13 @@ export function createMusicService(context) {
 
   async function resumeAfterTts(guildId, snapshot) {
     if (!snapshot?.current || !manager) return;
+    const existingPlayer = manager.getPlayer?.(guildId);
+    if (existingPlayer === snapshot.player) {
+      if (!snapshot.paused) await existingPlayer.resume();
+      await refreshPanelMessages(guildId);
+      await refreshQueueMessage(guildId);
+      return;
+    }
     const player = manager.createPlayer({
       guildId,
       voiceChannelId: snapshot.voiceChannelId,
@@ -498,5 +431,5 @@ export function createMusicService(context) {
     return true;
   }
 
-  return { initialize, getManager, registerPanelChannel, registerPanelMessage, registerQueueMessage, getPanelSettings, getQueue, getQueuedTrack, removeQueuedTrack, handlePanelMessage, play, pause, togglePause, previous, skip, stop, playTts, setVolume, toggleAutoplay };
+  return { initialize, getManager, registerPanelChannel, registerPanelMessage, registerQueueMessage, getPanelSettings, getQueue, getQueuedTrack, removeQueuedTrack, handlePanelMessage, play, pause, togglePause, previous, skip, stop, setVolume, toggleAutoplay };
 }
