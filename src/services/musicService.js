@@ -239,6 +239,7 @@ export function createMusicService(context) {
     if (!player || !current) return null;
 
     const snapshot = {
+      player,
       current,
       tracks: [...(player.queue?.tracks || [])],
       position: Math.max(0, Number(player.position || 0)),
@@ -247,7 +248,7 @@ export function createMusicService(context) {
       volume: player.volume,
       paused: player.paused === true
     };
-    await player.destroy("temporarily stopped for TTS");
+    if (!snapshot.paused) await player.pause();
     await refreshPanelMessages(guildId);
     await refreshQueueMessage(guildId);
     return snapshot;
@@ -255,6 +256,13 @@ export function createMusicService(context) {
 
   async function resumeAfterTts(guildId, snapshot) {
     if (!snapshot?.current || !manager) return;
+    const existingPlayer = manager.getPlayer?.(guildId);
+    if (existingPlayer === snapshot.player) {
+      if (!snapshot.paused) await existingPlayer.resume();
+      await refreshPanelMessages(guildId);
+      await refreshQueueMessage(guildId);
+      return;
+    }
     const player = manager.createPlayer({
       guildId,
       voiceChannelId: snapshot.voiceChannelId,

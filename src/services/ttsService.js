@@ -95,6 +95,11 @@ export function createTtsService(context) {
     } finally {
       player.stop(true);
       speakingGuilds.delete(interaction.guildId);
+      if (musicSnapshot) {
+        const ttsSession = activeSessions.get(interaction.guildId);
+        ttsSession?.connection.destroy();
+        activeSessions.delete(interaction.guildId);
+      }
       await context.services.music?.resumeAfterTts?.(interaction.guildId, musicSnapshot).catch((error) => {
         console.error(`[tts] music restore failed for ${interaction.guildId}:`, error.message || error);
       });
