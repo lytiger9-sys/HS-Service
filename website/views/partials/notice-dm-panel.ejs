@@ -36,40 +36,22 @@
           <span>색상</span>
           <input type="color" name="noticeDmColor" value="<%= settings.noticeDm.color %>" />
         </label>
-        <label class="field">
-          <span>작성자 이름</span>
-          <input type="text" name="noticeDmAuthorName" value="<%= settings.noticeDm.authorName || '' %>" maxlength="256" />
-        </label>
-        <label class="field">
-          <span>작성자 링크</span>
-          <input type="url" name="noticeDmAuthorUrl" value="<%= settings.noticeDm.authorUrl || '' %>" placeholder="https://" maxlength="500" />
-        </label>
         <div class="field full">
           <span>메시지 내용</span>
           <textarea name="noticeDmComponentsBody" rows="9" maxlength="8000"><%= settings.noticeDm.componentsBody || settings.noticeDm.description %></textarea>
           <div class="component-tools" data-notice-dm-component-tools>
             <p class="component-tools-title">사용 가능한 기능</p>
             <div class="component-tool-list">
-              <div class="component-tool-row component-tool-row-main">
+              <div class="component-tool-row component-tool-row-main notice-dm-component-row">
                 <button type="button" class="ghost" data-notice-dm-component-insert="--">-- <span>실선 추가</span></button>
                 <button type="button" class="ghost" data-notice-dm-component-insert="[image] ">[image] <span>사진 링크 입력</span></button>
                 <button type="button" class="ghost" data-notice-dm-component-insert="[thumbnail] ">[thumbnail] <span>썸네일 링크 입력</span></button>
-              </div>
-              <div class="component-tool-row">
                 <button type="button" class="ghost" data-notice-dm-mention-insert>수신자 멘션</button>
               </div>
             </div>
           </div>
           <small class="muted">입력한 순서대로 표시됩니다. 빈 줄은 줄바꿈, `--`는 실선, `[image] https://이미지주소`는 큰 이미지, `[thumbnail] https://이미지주소`는 썸네일입니다.</small>
         </div>
-        <label class="field">
-          <span>썸네일 링크</span>
-          <input type="url" name="noticeDmThumbnailUrl" value="<%= settings.noticeDm.thumbnailUrl || '' %>" placeholder="https://" maxlength="500" />
-        </label>
-        <label class="field">
-          <span>큰 이미지 링크</span>
-          <input type="url" name="noticeDmImageUrl" value="<%= settings.noticeDm.imageUrl || '' %>" placeholder="https://" maxlength="500" />
-        </label>
         <label class="field full">
           <span>푸터</span>
           <input type="text" name="noticeDmFooter" value="<%= settings.noticeDm.footer %>" maxlength="2048" placeholder="메시지 하단에 표시할 푸터" />

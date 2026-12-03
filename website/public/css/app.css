@@ -3157,6 +3157,11 @@ html:not([data-theme="dark"]) .dashboard-page .component-tool-row-mentions .chan
 .dashboard-page .component-tool-row-mentions select {
   min-width: 178px;
 }
+.dashboard-page .notice-dm-component-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
 @media (max-width: 760px) {
   .dashboard-page .component-tool-row button,
   .dashboard-page .component-tool-row select,
