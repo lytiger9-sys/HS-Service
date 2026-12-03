@@ -18,6 +18,8 @@ const DEFAULTS = {
   channelId: "",
   destinationType: "channel",
   webhookUrl: "",
+  webhookName: "",
+  webhookAvatarUrl: "",
   title: "서버 공지",
   description: "공지사항이 아직 설정되지 않았습니다.",
   color: "#1a1d23",
@@ -243,7 +245,11 @@ export function createEmbedService(context) {
     if (settings.destinationType === "webhook") {
       if (!webhookUrl) throw new Error("유효한 Discord 웹훅 링크를 입력해야 합니다.");
       const webhook = new WebhookClient({ url: webhookUrl });
-      const message = await webhook.send(buildPayload(guild, settings));
+      const message = await webhook.send({
+        ...buildPayload(guild, settings),
+        ...(settings.webhookName ? { username: settings.webhookName } : {}),
+        ...(settings.webhookAvatarUrl ? { avatarURL: settings.webhookAvatarUrl } : {})
+      });
       if (options.updateLastSentAt !== false) {
         await context.services.settings.updateSettings(guild.id, { embed: { lastSentAt: new Date().toISOString() } });
       }
@@ -277,6 +283,8 @@ export function createEmbedService(context) {
         channelId: body.embedChannelId || body.channelId,
         destinationType: body.embedDestinationType,
         webhookUrl: body.embedWebhookUrl,
+        webhookName: body.embedWebhookName,
+        webhookAvatarUrl: body.embedWebhookAvatarUrl,
         title: body.embedTitle,
         description: body.embedDescription,
         color: body.embedColor,

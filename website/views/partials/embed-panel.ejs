@@ -37,6 +37,10 @@
         <label class="field full" data-embed-webhook-field <%= settings.embed.destinationType !== 'webhook' ? 'hidden' : '' %>>
           <span>Discord 웹훅 링크</span>
           <input type="url" name="embedWebhookUrl" value="<%= settings.embed.webhookUrl || '' %>" placeholder="https://discord.com/api/webhooks/..." autocomplete="off" />
+          <span>웹훅 이름</span>
+          <input type="text" name="embedWebhookName" value="<%= settings.embed.webhookName || '' %>" maxlength="80" placeholder="비워두면 기본 웹훅 이름 사용" />
+          <span>웹훅 프로필 사진</span>
+          <input type="url" name="embedWebhookAvatarUrl" value="<%= settings.embed.webhookAvatarUrl || '' %>" placeholder="https://이미지주소" autocomplete="off" />
         </label>
         <label class="field">
           <span>제목</span>
@@ -131,6 +135,8 @@
           data-template-destination="<%= template.destinationType || 'channel' %>"
           data-template-channel="<%= template.channelId || '' %>"
           data-template-webhook="<%= template.webhookUrl || '' %>"
+          data-template-webhook-name="<%= template.webhookName || '' %>"
+          data-template-webhook-avatar="<%= template.webhookAvatarUrl || '' %>"
           data-template-schedule-enabled="<%= template.scheduleEnabled ? 'true' : 'false' %>"
           data-template-schedule-interval="<%= template.scheduleIntervalMinutes || 60 %>"
           data-template-title="<%= template.title || '' %>"

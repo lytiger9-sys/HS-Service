@@ -568,6 +568,8 @@ function setupEmbedPanel(root = document) {
       setValue("embedDestinationType", template.dataset.templateDestination || "channel");
       setValue("embedChannelId", template.dataset.templateChannel || "");
       setValue("embedWebhookUrl", template.dataset.templateWebhook || "");
+      setValue("embedWebhookName", template.dataset.templateWebhookName || "");
+      setValue("embedWebhookAvatarUrl", template.dataset.templateWebhookAvatar || "");
       setValue("embedScheduleIntervalMinutes", `${template.dataset.templateScheduleInterval || 60}분`);
       setValue("embedTitle", template.dataset.templateTitle || "");
       setValue("embedColor", template.dataset.templateColor || "#1a1d23");

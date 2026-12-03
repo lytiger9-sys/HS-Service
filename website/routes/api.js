@@ -65,6 +65,17 @@ function normalizeWebhookUrl(value) {
   }
 }
 
+function readHttpsUrl(value, maxLength = 500) {
+  const raw = readText(value, "", maxLength);
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
 function wantsJson(req) {
   return req.get("X-Requested-With") === "fetch" || req.accepts(["json", "html"]) === "json";
 }
@@ -207,6 +218,8 @@ export function sectionPayload(section, body) {
         channelId: readDiscordId(body.embedChannelId),
         destinationType: body.embedDestinationType === "webhook" ? "webhook" : "channel",
         webhookUrl: normalizeWebhookUrl(body.embedWebhookUrl),
+        webhookName: readText(body.embedWebhookName, "", 80),
+        webhookAvatarUrl: readHttpsUrl(body.embedWebhookAvatarUrl),
         title: readText(body.embedTitle, defaults.embed.title, 256),
         description: readText(body.embedDescription ?? body.noticeContent, defaults.embed.description, 4000),
         color: /^#[0-9a-f]{6}$/i.test(body.embedColor || "") ? body.embedColor : defaults.embed.color,
@@ -480,6 +493,8 @@ export function createApiRouter(context) {
         destinationType: req.body.embedDestinationType === "webhook" ? "webhook" : "channel",
         channelId: readDiscordId(req.body.embedChannelId),
         webhookUrl: normalizeWebhookUrl(req.body.embedWebhookUrl),
+        webhookName: readText(req.body.embedWebhookName, "", 80),
+        webhookAvatarUrl: readHttpsUrl(req.body.embedWebhookAvatarUrl),
         scheduleEnabled: readBoolean(req.body.embedScheduleEnabled),
         scheduleIntervalMinutes: readDuration(req.body.embedScheduleIntervalMinutes, "60분", { defaultUnit: "days", storageUnit: "minutes", minMinutes: 1, maxMinutes: 10080, fieldLabel: "자동 전송 주기" }),
         title: readText(req.body.embedTitle, "", 256),
@@ -511,6 +526,8 @@ export function createApiRouter(context) {
         destinationType: req.body.embedDestinationType === "webhook" ? "webhook" : "channel",
         channelId: readDiscordId(req.body.embedChannelId),
         webhookUrl: normalizeWebhookUrl(req.body.embedWebhookUrl),
+        webhookName: readText(req.body.embedWebhookName, "", 80),
+        webhookAvatarUrl: readHttpsUrl(req.body.embedWebhookAvatarUrl),
         scheduleEnabled: readBoolean(req.body.embedScheduleEnabled),
         scheduleIntervalMinutes: readDuration(req.body.embedScheduleIntervalMinutes, "60분", { defaultUnit: "days", storageUnit: "minutes", minMinutes: 1, maxMinutes: 10080, fieldLabel: "자동 전송 주기" }),
         title: readText(req.body.embedTitle, "", 256),
@@ -625,7 +642,9 @@ export function createApiRouter(context) {
         ...req.body,
         channelId: readDiscordId(req.body.embedChannelId ?? req.body.channelId),
         destinationType: req.body.embedDestinationType === "webhook" ? "webhook" : "channel",
-        webhookUrl: normalizeWebhookUrl(req.body.embedWebhookUrl)
+        webhookUrl: normalizeWebhookUrl(req.body.embedWebhookUrl),
+        webhookName: readText(req.body.embedWebhookName, "", 80),
+        webhookAvatarUrl: readHttpsUrl(req.body.embedWebhookAvatarUrl)
       };
       const message = await context.services.embeds.sendFromBody(access.guild, body);
       return res.json({ ok: true, messageId: message.id, message: "임베드를 전송했습니다." });
