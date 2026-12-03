@@ -54,7 +54,15 @@ export function createTtsService(context) {
     const channel = interaction.member?.voice?.channel;
     if (!channel) throw new Error("먼저 음성 채널에 들어가 주세요.");
     if (!channel.joinable) throw new Error("봇이 해당 음성 채널에 들어갈 권한이 없습니다.");
-    if (speakingGuilds.has(interaction.guildId)) throw new Error("현재 다른 TTS를 재생 중입니다. 잠시 후 다시 시도해 주세요.");
+    if (speakingGuilds.has(interaction.guildId)) {
+      const existing = activeSessions.get(interaction.guildId);
+      const status = existing?.player?.state?.status;
+      if (!existing || status === AudioPlayerStatus.Idle) {
+        speakingGuilds.delete(interaction.guildId);
+      } else {
+        throw new Error("현재 다른 TTS를 재생 중입니다. 잠시 후 다시 시도해 주세요.");
+      }
+    }
 
     const normalized = normalizedText(text);
     if (!normalized) throw new Error("읽을 내용을 입력해 주세요.");
