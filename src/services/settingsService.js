@@ -1,3 +1,5 @@
+import { DEFAULT_WELCOME_MESSAGE, isLegacyWelcomeMessage } from "../config/defaults.js";
+
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
 }
@@ -25,9 +27,26 @@ function mergeDeep(target, source) {
   return target;
 }
 
+async function migrateLegacyWelcomeDefaults(guildState, guildId) {
+  const settings = guildState.snapshot(guildId).settings;
+  const hasLegacyEmbed = isLegacyWelcomeMessage(settings.welcome?.embedDescription);
+  const hasLegacyDm = isLegacyWelcomeMessage(settings.welcome?.dmMessage);
+  if (!hasLegacyEmbed && !hasLegacyDm) return;
+  await guildState.patch(guildId, (guild) => {
+    if (isLegacyWelcomeMessage(guild.settings.welcome?.embedDescription)) {
+      guild.settings.welcome.embedDescription = DEFAULT_WELCOME_MESSAGE;
+    }
+    if (isLegacyWelcomeMessage(guild.settings.welcome?.dmMessage)) {
+      guild.settings.welcome.dmMessage = DEFAULT_WELCOME_MESSAGE;
+    }
+    return guild.settings;
+  });
+}
+
 export function createSettingsService(context, guildState) {
   async function getSettings(guildId) {
     await guildState.ensure(guildId);
+    await migrateLegacyWelcomeDefaults(guildState, guildId);
     return guildState.snapshot(guildId).settings;
   }
 

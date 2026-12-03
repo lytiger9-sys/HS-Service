@@ -190,7 +190,7 @@ function buildWelcomeComponents(settings, member, guild, context, { titlePrefix 
   flushText();
   if (!source) addComponent(() => container.addTextDisplayComponents(new TextDisplayBuilder().setContent("환영 메시지가 아직 설정되지 않았습니다.")));
   addComponent(() => container.addSeparatorComponents(new SeparatorBuilder().setDivider(true)));
-  addComponent(() => container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${guild.name}`)));
+  addComponent(() => container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# VC System")));
 
   const allowsEveryone = /@everyone\b|@here\b/.test(source);
   const mentionedRoleIds = [...new Set([...source.matchAll(/<@&(\d{15,22})>/g)].map((match) => match[1]))];

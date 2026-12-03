@@ -1,5 +1,13 @@
 import { createDefaultTicketSettings } from "../shared/ticket.js";
 
+export const DEFAULT_WELCOME_MESSAGE = "# {totalmember}번째 멤버 입장\n--\n유저\n{user} {username}\n\n서버에 입장한 시간\n{joinedat} ({joinedrelative})\n\n계정 생성일\n{accountcreatedat} ({accountcreatedrelative})\n\n초대자\n{inviter} {invitername}";
+
+const LEGACY_WELCOME_MESSAGE = "# {totalmember}번째 멤버가 입장했어요\n--\n유저\n{user} {username}\n\n서버에 입장한 시간\n{joinedat} ({joinedrelative})\n\n계정 생성일\n{accountcreatedat} ({accountcreatedrelative})\n\n초대자\n{inviter} {invitername}";
+
+export function isLegacyWelcomeMessage(value) {
+  return value === LEGACY_WELCOME_MESSAGE;
+}
+
 export function createDefaultState() {
   return {
     guilds: {}
@@ -13,10 +21,10 @@ export function createDefaultGuildSettings() {
       channelId: "",
       errorChannelId: "",
       embedTitle: "",
-      embedDescription: "# {totalmember}번째 멤버가 입장했어요\n--\n유저\n{user} {username}\n\n서버에 입장한 시간\n{joinedat} ({joinedrelative})\n\n계정 생성일\n{accountcreatedat} ({accountcreatedrelative})\n\n초대자\n{inviter} {invitername}",
+      embedDescription: DEFAULT_WELCOME_MESSAGE,
       embedColor: "#101010",
       dmTitle: "환영합니다",
-      dmMessage: "# {totalmember}번째 멤버가 입장했어요\n--\n유저\n{user} {username}\n\n서버에 입장한 시간\n{joinedat} ({joinedrelative})\n\n계정 생성일\n{accountcreatedat} ({accountcreatedrelative})\n\n초대자\n{inviter} {invitername}",
+      dmMessage: DEFAULT_WELCOME_MESSAGE,
       dmColor: "#1f1f1f"
     },
     ticket: createDefaultTicketSettings(),
