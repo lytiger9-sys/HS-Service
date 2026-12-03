@@ -302,6 +302,9 @@ export function createIndexRouter(context) {
               panelClass: () => "panel-stack"
             });
           }
+          if (req.query.partial === "panel") {
+            return res.render("dashboard", { ...dashboardLocals, partialOnly: true });
+          }
           return res.render("dashboard", dashboardLocals);
         }
         if (access.status === 503 || access.status === 404) {

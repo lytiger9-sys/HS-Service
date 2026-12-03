@@ -22,10 +22,40 @@ function normalizeTab(tabName) {
   return tabName && availableTabs.has(tabName) ? tabName : defaultTab;
 }
 
-function navigateToTab(tabName) {
+let tabLoadSequence = 0;
+
+async function navigateToTab(tabName, event = null) {
   const nextTab = normalizeTab(tabName);
   const target = sidebarTabs.find((button) => button.dataset.tab === nextTab);
-  if (target?.href) window.location.assign(target.href);
+  const content = document.querySelector("[data-dashboard-content]");
+  if (!target?.href || !content) return;
+  event?.preventDefault();
+  const sequence = ++tabLoadSequence;
+  const previousContent = content.innerHTML;
+  const loadingLabel = target.querySelector(".nav-label")?.textContent || "탭";
+  content.innerHTML = `<div class="dashboard-loading" role="status" aria-live="polite"><span class="dashboard-loading-spinner" aria-hidden="true"></span><strong>${loadingLabel} 값을 불러오는 중입니다.</strong></div>`;
+  sidebarTabs.forEach((button) => button.classList.toggle("is-active", button === target));
+  try {
+    const url = new URL(target.href, window.location.origin);
+    url.searchParams.set("partial", "panel");
+    const response = await fetch(url, { headers: { "X-Requested-With": "fetch", Accept: "text/html" } });
+    if (!response.ok) throw new Error("탭 데이터를 불러오지 못했습니다.");
+    const html = await response.text();
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    const nextContent = parsed.querySelector("[data-dashboard-content]");
+    if (!nextContent) throw new Error("탭 화면을 불러오지 못했습니다.");
+    if (sequence !== tabLoadSequence) return;
+    content.innerHTML = nextContent.innerHTML;
+    window.history.pushState({ section: nextTab }, "", target.href);
+    window.initializeDashboardPanel?.(content);
+    window.initializeEmbedPreview?.();
+    setupPollLiveRefresh();
+    window.scrollTo({ top: 0, left: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
+  } catch (error) {
+    if (sequence !== tabLoadSequence) return;
+    content.innerHTML = `<div class="dashboard-loading dashboard-loading-error" role="alert"><strong>${error.message || "탭 데이터를 불러오지 못했습니다."}</strong><button class="ghost" type="button" data-retry-tab>다시 시도</button></div>`;
+    content.querySelector("[data-retry-tab]")?.addEventListener("click", () => navigateToTab(nextTab));
+  }
 }
 
 function scrollToTop() {
@@ -818,12 +848,20 @@ function setupShopPanel(root = document) {
 }
 
 function setupTabs() {
-  sidebarTabs.forEach((button) => button.addEventListener("click", () => {
-    button.setAttribute("aria-current", "page");
+  sidebarTabs.forEach((button) => button.addEventListener("click", (event) => {
+    navigateToTab(button.dataset.tab, event);
   }));
+  window.addEventListener("popstate", () => {
+    const section = new URL(window.location.href).searchParams.get("section");
+    navigateToTab(section || defaultTab);
+  });
 }
 
 function setupPollLiveRefresh() {
+  if (window.__pollLiveRefreshTimer) {
+    window.clearInterval(window.__pollLiveRefreshTimer);
+    window.__pollLiveRefreshTimer = null;
+  }
   const pollPanel = document.querySelector('[data-live-panel="polls"]');
   if (!pollPanel) return;
   let refreshing = false;
@@ -849,7 +887,7 @@ function setupPollLiveRefresh() {
       refreshing = false;
     }
   };
-  window.setInterval(refresh, 5000);
+  window.__pollLiveRefreshTimer = window.setInterval(refresh, 5000);
 }
 
 function setupSearch() {

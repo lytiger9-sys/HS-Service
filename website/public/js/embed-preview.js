@@ -133,7 +133,11 @@ function setupStaffPreview() {
   render();
 }
 
-setupWelcomeVariables();
-setupWelcomePreview();
-setupPollPreview();
-setupStaffPreview();
+window.initializeEmbedPreview = () => {
+  setupWelcomeVariables();
+  setupWelcomePreview();
+  setupPollPreview();
+  setupStaffPreview();
+};
+
+window.initializeEmbedPreview();

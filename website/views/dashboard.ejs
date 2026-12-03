@@ -1,9 +1,11 @@
-<%- include('partials/head', { title: `${botName} Dashboard` }) %>
-<body class="dashboard-page">
+<% if (!partialOnly) { %>
+  <%- include('partials/head', { title: `${botName} Dashboard` }) %>
+  <body class="dashboard-page">
   <div class="app-shell">
     <%- include('partials/sidebar', { botName, guild, sections, activeSection, currentUser, licenseSession, managedGuilds }) %>
+<% } %>
 
-    <main class="content">
+    <main class="content" data-dashboard-content>
       <% const panelClass = (panel) => `dashboard-panel${activeSection === panel ? '' : ' is-hidden'}`; %>
       <div class="save-toast" data-save-toast hidden aria-live="polite"></div>
 
@@ -324,6 +326,7 @@
       <% } %>
 
     </main>
+<% if (!partialOnly) { %>
   </div>
 
   <script>
@@ -332,3 +335,4 @@
     window.dashboardPlan = <%- JSON.stringify({ id: planId, allowFeatureToggle }) %>;
   </script>
   <%- include('partials/footer') %>
+<% } %>
