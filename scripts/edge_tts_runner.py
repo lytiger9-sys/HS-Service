@@ -11,7 +11,12 @@ async def synthesize(text, voice):
     communicate = Communicate(text, voice)
     async for chunk in communicate.stream():
         if chunk["type"] == "audio":
-            sys.stdout.buffer.write(chunk["data"])
+            data = chunk["data"]
+            if isinstance(data, int):
+                data = bytes([data])
+            else:
+                data = bytes(data)
+            sys.stdout.buffer.write(data)
 
 
 async def print_voices():
