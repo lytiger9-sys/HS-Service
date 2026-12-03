@@ -70,7 +70,18 @@
     form.dataset.toastSubmitting = "true";
     const submitter = event.submitter;
     const buttons = [...form.querySelectorAll("button, input[type=submit]")];
+    const statusButton = submitter || buttons.find((button) => button.type === "submit");
+    const originalButtonMarkup = statusButton?.innerHTML || "";
+    const originalButtonValue = statusButton?.value || "";
+    const setButtonState = (state, label) => {
+      if (!statusButton) return;
+      statusButton.dataset.saveState = state;
+      statusButton.innerHTML = `<span class="button-status-spinner" aria-hidden="true"></span>${label}`;
+      if ("value" in statusButton) statusButton.value = label;
+    };
     buttons.forEach((button) => { button.disabled = true; });
+    setButtonState("saving", "저장 중...");
+    showSiteToast("저장 중입니다...", "info");
     try {
       const data = new FormData(form);
       const checkboxInputs = new Set([
@@ -123,21 +134,36 @@
         try {
           await refreshPartial(payload.partialUrl, payload.partialTargets);
         } catch (refreshError) {
-          showSiteToast(refreshError?.message || "목록 갱신에 실패했습니다.", "error");
-          return;
+          throw refreshError;
         }
       }
       const requestPath = new URL(action, window.location.origin).pathname;
       if (requestPath === "/license/issue" || /^\/license\/[^/]+\/revoke$/.test(requestPath)) {
         window.dispatchEvent(new CustomEvent("license:changed", { detail: payload }));
       }
-            showSiteToast(payload.message || "저장되었습니다.", "success");
+      setButtonState("saved", "저장됨");
+      showSiteToast(payload.message || "저장되었습니다.", "success");
+      window.setTimeout(() => {
+        if (statusButton?.dataset.saveState === "saved") {
+          statusButton.innerHTML = originalButtonMarkup;
+          if ("value" in statusButton) statusButton.value = originalButtonValue;
+          delete statusButton.dataset.saveState;
+        }
+      }, 1600);
       if (payload.redirect) {
         window.setTimeout(() => { window.location.assign(payload.redirect); }, 350);
       }
 
     } catch (error) {
+      setButtonState("error", "저장 실패");
       showSiteToast(error?.message || "요청을 처리하지 못했습니다.", "error");
+      window.setTimeout(() => {
+        if (statusButton?.dataset.saveState === "error") {
+          statusButton.innerHTML = originalButtonMarkup;
+          if ("value" in statusButton) statusButton.value = originalButtonValue;
+          delete statusButton.dataset.saveState;
+        }
+      }, 1800);
     } finally {
       form.dataset.toastSubmitting = "false";
       buttons.forEach((button) => { button.disabled = false; });
