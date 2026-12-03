@@ -14,6 +14,7 @@ import ffmpegPath from "ffmpeg-static";
 
 const execFileAsync = promisify(execFile);
 const activeSessions = new Map();
+const speakingGuilds = new Set();
 
 if (ffmpegPath && !process.env.FFMPEG_PATH) process.env.FFMPEG_PATH = ffmpegPath;
 
@@ -53,19 +54,28 @@ export function createTtsService(context) {
     const channel = interaction.member?.voice?.channel;
     if (!channel) throw new Error("먼저 음성 채널에 들어가 주세요.");
     if (!channel.joinable) throw new Error("봇이 해당 음성 채널에 들어갈 권한이 없습니다.");
-    if (activeSessions.has(interaction.guildId)) throw new Error("현재 다른 TTS를 재생 중입니다. 잠시 후 다시 시도해 주세요.");
+    if (speakingGuilds.has(interaction.guildId)) throw new Error("현재 다른 TTS를 재생 중입니다. 잠시 후 다시 시도해 주세요.");
 
     const normalized = normalizedText(text);
     if (!normalized) throw new Error("읽을 내용을 입력해 주세요.");
     const audio = await synthesize(normalized, options);
-    const connection = joinVoiceChannel({
-      channelId: channel.id,
-      guildId: interaction.guildId,
-      adapterCreator: channel.guild.voiceAdapterCreator,
-      selfDeaf: true
-    });
-    const player = createAudioPlayer();
-    activeSessions.set(interaction.guildId, { connection, player });
+    let session = activeSessions.get(interaction.guildId);
+    if (!session || session.connection.state.status === VoiceConnectionStatus.Destroyed) {
+      const connection = joinVoiceChannel({
+        channelId: channel.id,
+        guildId: interaction.guildId,
+        adapterCreator: channel.guild.voiceAdapterCreator,
+        selfDeaf: true
+      });
+      session = { connection, player: createAudioPlayer() };
+      activeSessions.set(interaction.guildId, session);
+      connection.on("stateChange", (_, state) => {
+        if (state.status === VoiceConnectionStatus.Destroyed) activeSessions.delete(interaction.guildId);
+      });
+    }
+
+    const { connection, player } = session;
+    speakingGuilds.add(interaction.guildId);
 
     try {
       await entersState(connection, VoiceConnectionStatus.Ready, 15000);
@@ -75,8 +85,7 @@ export function createTtsService(context) {
       await entersState(player, AudioPlayerStatus.Idle, 120000);
     } finally {
       player.stop(true);
-      connection.destroy();
-      activeSessions.delete(interaction.guildId);
+      speakingGuilds.delete(interaction.guildId);
     }
   }
 
