@@ -21,7 +21,7 @@ function normalizedText(value) {
 }
 
 function scriptPath() {
-  return fileURLToPath(new URL("../../scripts/edge_tts.py", import.meta.url));
+  return fileURLToPath(new URL("../../scripts/edge_tts_runner.py", import.meta.url));
 }
 
 async function runEdgeTts(args, options = {}) {
