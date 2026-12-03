@@ -3,18 +3,19 @@ import asyncio
 import json
 import sys
 
-import edge_tts
+from edge_tts.communicate import Communicate
+from edge_tts.voices import list_voices as edge_list_voices
 
 
 async def synthesize(text, voice):
-    communicate = edge_tts.Communicate(text, voice)
+    communicate = Communicate(text, voice)
     async for chunk in communicate.stream():
         if chunk["type"] == "audio":
             sys.stdout.buffer.write(chunk["data"])
 
 
-async def list_voices():
-    print(json.dumps(await edge_tts.list_voices(), ensure_ascii=False))
+async def print_voices():
+    print(json.dumps(await edge_list_voices(), ensure_ascii=False))
 
 
 def main():
@@ -24,7 +25,7 @@ def main():
     parser.add_argument("--voice", default="ko-KR-SunHiNeural")
     args = parser.parse_args()
     if args.action == "voices":
-        asyncio.run(list_voices())
+        asyncio.run(print_voices())
     else:
         asyncio.run(synthesize(args.text, args.voice))
 
