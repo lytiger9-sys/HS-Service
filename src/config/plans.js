@@ -48,7 +48,6 @@ export const PLAN_TAB_LABELS = {
   welcome: "환영",
   ticket: "티켓",
   security: "보안",
-  assignment: "역할",
   voice: "음성",
   polls: "투표",
   logs: "로그",
