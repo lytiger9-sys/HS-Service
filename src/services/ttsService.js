@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
@@ -68,7 +69,7 @@ export function createTtsService(context) {
 
     try {
       await entersState(connection, VoiceConnectionStatus.Ready, 15000);
-      player.play(createAudioResource(audio));
+      player.play(createAudioResource(Readable.from([audio])));
       connection.subscribe(player);
       await entersState(player, AudioPlayerStatus.Playing, 10000);
       await entersState(player, AudioPlayerStatus.Idle, 120000);
