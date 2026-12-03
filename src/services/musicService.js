@@ -253,7 +253,9 @@ export function createMusicService(context) {
       volume: player.volume,
       paused: player.paused === true
     };
-    await player.destroy("temporarily stopped for TTS");
+    await player.destroy("temporarily stopped for TTS").catch((error) => {
+      console.warn(`[music] player shutdown interrupted for TTS (${guildId}): ${error.message || error}`);
+    });
     await refreshPanelMessages(guildId);
     await refreshQueueMessage(guildId);
     return snapshot;
