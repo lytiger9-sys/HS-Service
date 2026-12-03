@@ -372,7 +372,7 @@
                       <td><%= (poll.options || []).reduce((total, option) => total + Number(option.count || 0), 0) %>표</td>
                       <td>
                         <div class="poll-action-group" role="group" aria-label="투표 관리">
-                          <form method="post" action="/guild/<%= guild.id %>/polls/<%= poll.id %>/stop"><button class="poll-action poll-action-stop" type="submit"><span aria-hidden="true">Ⅱ</span><span>중지</span></button></form>
+                          <form method="post" action="/guild/<%= guild.id %>/polls/<%= poll.id %>/stop"><button class="poll-action poll-action-stop" type="submit"><span aria-hidden="true">⏸</span><span>중지</span></button></form>
                           <form method="post" action="/guild/<%= guild.id %>/polls/<%= poll.id %>/republish"><button class="poll-action poll-action-republish" type="submit"><span aria-hidden="true">↻</span><span>재게시</span></button></form>
                           <form method="post" action="/guild/<%= guild.id %>/polls/<%= poll.id %>/delete" onsubmit="return confirm('이 투표와 게시 메시지를 삭제할까요?');"><button class="poll-action poll-action-delete" type="submit"><span aria-hidden="true">×</span><span>삭제</span></button></form>
                         </div>

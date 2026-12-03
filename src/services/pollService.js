@@ -236,20 +236,26 @@ export function createPollService(context, guildState) {
 
   function buildPollLogPayload(poll, status = "투표 진행 중") {
     const total = poll.options.reduce((sum, option) => sum + Number(option.count || 0), 0);
-    const lines = poll.options.map((option) => `${option.label}: ${option.count}표`).join("\n");
+    const optionLines = poll.options
+      .filter((option) => !option.isFreeText)
+      .map((option) => `> ${option.label} · ${option.count}표`);
+    const freeTextLines = (poll.freeTextAnswers || []).map((answer) => `> - ${answer.value}`);
     const container = new ContainerBuilder();
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## 투표 결과 · ${status}`));
+    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${poll.question}`));
+    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent([
-      `## 투표 결과 · ${status}`,
-      `**${poll.question}**`,
-      poll.description || "",
+      ...optionLines,
+      "> 자유 입력 내용:",
+      ...(freeTextLines.length ? freeTextLines : ["> - 없음"]),
       "",
-      lines,
-      `총 투표 수: ${total}명`
-    ].filter(Boolean).join("\n")));
+      `총 투표 수: ${total}표`
+    ].join("\n")));
     container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
     const stopButton = new ButtonBuilder()
       .setCustomId(`poll:stop:${poll.id}`)
-      .setLabel(poll.expired ? "투표 종료됨" : "투표 즉시 중지")
+      .setLabel(poll.expired ? "투표 종료됨" : "투표 종료")
       .setStyle(ButtonStyle.Danger)
       .setDisabled(Boolean(poll.expired));
     container.addActionRowComponents(new ActionRowBuilder().addComponents(stopButton));
