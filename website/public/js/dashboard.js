@@ -823,6 +823,35 @@ function setupTabs() {
   }));
 }
 
+function setupPollLiveRefresh() {
+  const pollPanel = document.querySelector('[data-live-panel="polls"]');
+  if (!pollPanel) return;
+  let refreshing = false;
+  const refresh = async () => {
+    if (refreshing || document.hidden) return;
+    refreshing = true;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("section", "polls");
+      url.searchParams.set("partial", "polls");
+      const response = await fetch(url, { headers: { Accept: "text/html" } });
+      if (!response.ok) return;
+      const html = await response.text();
+      const parsed = new DOMParser().parseFromString(html, "text/html");
+      const nextPanel = parsed.querySelector('[data-live-panel="polls"]');
+      const currentPanel = document.querySelector('[data-live-panel="polls"]');
+      if (nextPanel && currentPanel && nextPanel.innerHTML !== currentPanel.innerHTML) {
+        currentPanel.replaceWith(nextPanel);
+      }
+    } catch {
+      // A temporary network error should not interrupt the dashboard.
+    } finally {
+      refreshing = false;
+    }
+  };
+  window.setInterval(refresh, 5000);
+}
+
 function setupSearch() {
   if (!searchInput) {
     return;
@@ -859,6 +888,7 @@ window.initializeDashboardPanel = (root) => {
 };
 window.initializeDashboardPanel(document);
 setupTabs();
+setupPollLiveRefresh();
 setupSearch();
 injectFeatureToggles();
 setupForms();
