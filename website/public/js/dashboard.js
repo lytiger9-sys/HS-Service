@@ -811,8 +811,9 @@ function setupShopPanel(root = document) {
     toggle.dataset.ready = "true";
     const update = () => {
       const collapsed = row.classList.contains("is-collapsed");
-      toggle.textContent = collapsed ? "펼치기" : "접기";
       toggle.setAttribute("aria-expanded", String(!collapsed));
+      toggle.setAttribute("aria-label", collapsed ? "상품 펼치기" : "상품 접기");
+      toggle.classList.toggle("is-collapsed", collapsed);
     };
     toggle.addEventListener("click", () => {
       row.classList.toggle("is-collapsed");
@@ -843,7 +844,7 @@ function setupShopPanel(root = document) {
     const row = document.createElement("div");
     row.className = "shop-product-row";
     row.dataset.shopProduct = "";
-    row.innerHTML = `<input type="hidden" name="productId" value="" /><div class="shop-product-head"><strong data-shop-product-title>새 상품</strong><div class="shop-product-head-actions"><button class="ghost shop-product-collapse" type="button" data-shop-product-toggle aria-expanded="true">접기</button><button class="ghost danger shop-action-button" type="button" data-shop-remove-product>삭제</button></div></div><label class="field"><span>상품명</span><input name="productName" required /></label><label class="field"><span>가격</span><input type="number" min="0" name="productPrice" value="0" required /></label><label class="field full"><span>상품 설명</span><input name="productDescription" /></label><label class="field full shop-stock-field" data-shop-stock-field><span>재고 내용(한 줄당 1개)</span><textarea name="productDelivery" rows="5" placeholder="재고 1\n재고 2\n재고 3"></textarea><small class="muted">구매 시 위에서부터 하나씩 DM으로 전달됩니다.</small></label><label class="field toggle full shop-fixed-stock-toggle"><input type="hidden" name="productFixedStock" value="off" /><input type="checkbox" name="productFixedStock" value="on" data-shop-fixed-stock /><span>고정 재고 사용</span></label><label class="field full shop-fixed-stock-field" hidden><span>고정 재고 내용</span><textarea name="productFixedStockContent" rows="4" placeholder="구매할 때마다 반복 지급할 내용을 입력하세요."></textarea><small class="muted">구매할 때마다 반복해서 DM으로 지급됩니다.</small></label><label class="field toggle"><input type="checkbox" name="productEnabled" value="" checked /><span>판매 중</span></label>`;
+    row.innerHTML = `<input type="hidden" name="productId" value="" /><div class="shop-product-head"><strong data-shop-product-title>새 상품</strong><div class="shop-product-head-actions"><button class="shop-product-collapse" type="button" data-shop-product-toggle aria-expanded="true" aria-label="상품 접기"><span class="shop-product-chevron" aria-hidden="true"></span></button><button class="ghost danger shop-action-button" type="button" data-shop-remove-product>삭제</button></div></div><label class="field"><span>상품명</span><input name="productName" required /></label><label class="field"><span>가격</span><input type="number" min="0" name="productPrice" value="0" required /></label><label class="field full"><span>상품 설명</span><input name="productDescription" /></label><label class="field full shop-stock-field" data-shop-stock-field><span>재고 내용(한 줄당 1개)</span><textarea name="productDelivery" rows="5" placeholder="재고 1\n재고 2\n재고 3"></textarea><small class="muted">구매 시 위에서부터 하나씩 DM으로 전달됩니다.</small></label><label class="field toggle full shop-fixed-stock-toggle"><input type="hidden" name="productFixedStock" value="off" /><input type="checkbox" name="productFixedStock" value="on" data-shop-fixed-stock /><span>고정 재고 사용</span></label><label class="field full shop-fixed-stock-field" hidden><span>고정 재고 내용</span><textarea name="productFixedStockContent" rows="4" placeholder="구매할 때마다 반복 지급할 내용을 입력하세요."></textarea><small class="muted">구매할 때마다 반복해서 DM으로 지급됩니다.</small></label><label class="field toggle"><input type="checkbox" name="productEnabled" value="" checked /><span>판매 중</span></label>`;
     list.append(row); bindRemove(row);
   });
 }
