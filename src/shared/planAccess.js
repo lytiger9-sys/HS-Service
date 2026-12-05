@@ -17,6 +17,7 @@ export const FEATURE_LABELS = {
   purchaseFeedback: "구매로그/후기",
   assignment: "역할",
   voice: "음성",
+  music: "음악",
   honeypot: "허니팟",
   logs: "로그",
   noticeDm: "공지 DM"

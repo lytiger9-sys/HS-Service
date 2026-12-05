@@ -19,7 +19,7 @@ export const PLAN_DEFINITIONS = [
     description: "기본 서버 운영 기능",
     order: 1,
     allowFeatureToggle: false,
-    tabs: ["overview", "administrators", "assignment", "voice", "embed", "polls"]
+    tabs: ["overview", "administrators", "assignment", "voice", "embed", "polls", "nickname", "purchaseFeedback"]
   },
   {
     id: "standard",
@@ -27,7 +27,7 @@ export const PLAN_DEFINITIONS = [
     description: "기본 서버 관리 기능",
     order: 2,
     allowFeatureToggle: true,
-    tabs: ["overview", "administrators", "welcome", "ticket", "assignment", "voice", "embed", "polls", "logs", "nickname"]
+    tabs: ["overview", "administrators", "welcome", "ticket", "assignment", "voice", "music", "embed", "polls", "logs", "nickname", "purchaseFeedback"]
   },
   {
     id: "pro",
@@ -35,7 +35,7 @@ export const PLAN_DEFINITIONS = [
     description: "보안·이벤트·파트너·상점·구매로그/후기를 포함한 전체 서버 운영 기능",
     order: 3,
     allowFeatureToggle: true,
-    tabs: ["overview", "administrators", "welcome", "ticket", "security", "assignment", "voice", "embed", "polls", "logs", "partner", "nickname", "shop", "events", "purchaseFeedback", "noticeDm"],
+    tabs: ["overview", "administrators", "welcome", "ticket", "security", "assignment", "voice", "music", "embed", "polls", "logs", "partner", "nickname", "shop", "events", "purchaseFeedback", "noticeDm"],
     includesFutureFeatures: true
   }
 ];

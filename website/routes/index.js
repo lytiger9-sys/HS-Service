@@ -132,19 +132,19 @@ export function createIndexRouter(context) {
     });
     const planMeta = {
       free: {
-        price: "가격 미정",
+        price: "무료",
         audience: "서버를 처음 시작하고 기본 운영을 원하는 분들을 위한 플랜",
         subtitle: "기본 서버 기능을 갖추는 단계",
         guideDescription: "Free는 소규모 서버가 기본적인 운영을 시작하기 위한 플랜입니다. 관리자와 역할을 관리하고, 음성채널·임베드·투표·허니팟 같은 핵심 기능을 사용할 수 있습니다. 다만 자동화보다는 필요할 때 직접 실행하는 기본 도구 모음에 가깝습니다."
       },
       standard: {
-        price: "가격 미정",
+        price: "₩10,000",
         audience: "서버를 간단하고 체계적으로 관리하려는 분들을 위한 플랜",
         subtitle: "반복적인 서버 관리 업무를 자동화하는 단계",
         guideDescription: "Standard는 서버 운영자가 반복적으로 처리하던 업무를 자동화하기 위한 플랜입니다. 환영 메시지, 티켓, 통합 로그와 닉네임 관리로 신규 유저 응대와 문의·관리 업무를 체계화할 수 있습니다."
       },
       pro: {
-        price: "가격 미정",
+        price: "₩30,000",
         audience: "서버의 모든 기능과 확장 운영을 원하는 분들을 위한 플랜",
         subtitle: "보안·이벤트·파트너·상점·구매후기를 통합하는 최상위 단계",
         guideDescription: "Pro는 Discord 서버 운영에 필요한 모든 기능을 하나의 운영 플랫폼으로 통합하는 플랜입니다. 레이드 방지, 초대 링크 제어, 제재 관련 관리와 이벤트 기능에 더해 파트너 웹훅, 홍보 메시지 자동 전송 및 상단 배너 운영을 지원합니다. 또한 상점 임베드, 상품, 캐시 지급, 출석 보상과 생일 보상으로 유저 활동을 보상하고 커뮤니티 운영을 확장할 수 있습니다. 구매로그를 남긴 뒤 대상 유저에게 DM으로 후기를 요청하고, 받은 후기를 지정 채널에 자동 게시할 수도 있습니다."
@@ -385,6 +385,24 @@ export function createIndexRouter(context) {
           selectedGuildId: guildId
         });
       }
+      // Re-entering an already active license is a login, not a new activation.
+      // Resolve it before the available-license activation path so an existing
+      // server goes straight back to its dashboard without changing its term.
+      const submittedLicense = await context.services.licenses.findByKey(licenseKey);
+      if (submittedLicense?.status === "active") {
+        if (String(submittedLicense.assignedGuildId || "") !== guildId) {
+          return renderActivation(res, context, "이 라이선스는 다른 서버에 연결되어 있습니다.", {
+            managedGuilds: await getManagedGuilds(req, context),
+            selectedGuildId: guildId
+          });
+        }
+        req.session.activeLicenseId = String(submittedLicense._id);
+        req.session.activeGuildId = guildId;
+        await saveSession(req);
+        await Promise.resolve(context.updatePresence?.()).catch(() => null);
+        return res.redirect("/?section=overview");
+      }
+
       const license = await context.services.licenses.activate(licenseKey, guildId);
       if (!license) {
         return renderActivation(res, context, "라이선스 키가 유효하지 않거나 이미 사용·폐기·만료되었습니다.", {
@@ -394,8 +412,9 @@ export function createIndexRouter(context) {
       }
       req.session.activeLicenseId = String(license._id);
       req.session.activeGuildId = guildId;
+      await saveSession(req);
       await Promise.resolve(context.updatePresence?.()).catch(() => null);
-      return res.redirect("/");
+      return res.redirect("/?section=overview");
     } catch (error) {
       return next(error);
     }
