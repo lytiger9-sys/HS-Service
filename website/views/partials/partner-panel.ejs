@@ -54,19 +54,19 @@
     <div class="section-head"><div><p class="eyebrow">License</p><h3>배너 라이선스 발급</h3></div></div>
     <div data-partial-target="banner-license-result">
       <% if (bannerError) { %><p class="notice danger"><%= bannerError %></p><% } %>
-      <% if (issuedBannerKey) { %><p class="notice success"><strong>배너 라이선스가 발급되었습니다.</strong><br /><code><%= issuedBannerKey %></code><br /><span class="muted">이 키를 배너를 받을 서버 관리자에게 전달하세요. 발급된 키는 아래 ‘발급한 상단배너 라이센스’ 목록에서 계속 확인할 수 있습니다.</span></p><% } %>
+      <% if (issuedBannerKey) { %><p class="notice success"><strong>배너 라이선스가 발급되었습니다.</strong><br /><code><%= issuedBannerKey %></code><br /><button class="ghost banner-inline-copy" type="button" data-banner-copy="<%= issuedBannerKey %>">키 복사</button><br /><span class="muted">이 키를 배너를 받을 서버 관리자에게 전달하세요. 발급된 키는 아래 ‘발급한 상단배너 라이센스’ 목록에서 계속 확인할 수 있습니다.</span></p><% } %>
     </div>
     <form class="settings-form banner-license-issue-form" method="post" action="/guild/<%= guild.id %>/partner/banner-license">
-      <div class="form-grid"><label class="field"><span>사용 기간(일)</span><input type="text" name="bannerDurationDays" value="30" placeholder="30 또는 영구" required /></label></div>
-      <button class="primary" type="submit">배너 라이선스 발급</button>
+      <div class="form-grid"><label class="field"><span>사용 기간(일) 또는 영구</span><input type="text" name="bannerDurationDays" value="30" placeholder="30 또는 영구" required /></label></div>
+      <button class="primary" type="submit" data-toast-saving-label="발급 중..." data-toast-success-label="발급 완료" data-toast-saving-message="상단배너 라이선스를 발급하는 중입니다...">배너 라이선스 발급</button>
     </form>
   </article>
 
   <article class="card section-panel banner-license-list-card<%= bannerLicenses && bannerLicenses.length ? '' : ' is-hidden' %>" data-partial-target="banner-license-list">
       <div class="section-head"><div><p class="eyebrow">Issued Banner Licenses</p><h3>발급한 상단배너 라이센스</h3><p class="muted">상단배너 라이센스는 이 파트너 탭에서만 확인합니다.</p></div><span class="muted"><%= bannerLicenses.length %>개</span></div>
-      <div class="table-wrap"><table><thead><tr><th>라이센스 키</th><th>상태</th><th>수령 서버</th><th>만료일</th></tr></thead><tbody>
-        <% if (!bannerLicenses || !bannerLicenses.length) { %><tr><td colspan="4" class="muted">발급한 상단배너 라이선스가 없습니다.</td></tr><% } %>
-        <% (bannerLicenses || []).forEach((license) => { %><tr><td><code><%= license.key || `VC-••••-••••-${license.keyLast4}` %></code></td><td><span class="status-badge status-<%= license.status %>"><%= license.status %></span></td><td><%= license.assignedGuildId || '-' %></td><td><%= license.expiresAt ? new Date(license.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '-' %></td></tr><% }) %>
+      <div class="table-wrap"><table><thead><tr><th>라이센스 키</th><th>상태</th><th>수령 서버</th><th>만료일</th><th>관리</th></tr></thead><tbody>
+        <% if (!bannerLicenses || !bannerLicenses.length) { %><tr><td colspan="5" class="muted">발급한 상단배너 라이선스가 없습니다.</td></tr><% } %>
+        <% (bannerLicenses || []).forEach((license) => { %><tr><td><code><%= license.key || `VC-••••-••••-${license.keyLast4}` %></code></td><td><span class="status-badge status-<%= license.status %>"><%= license.status %></span></td><td><%= license.assignedGuildId || '-' %></td><td><%= license.expiresAt ? new Date(license.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '영구' %></td><td><div class="banner-license-actions"><button class="ghost" type="button" data-banner-copy="<%= license.key || '' %>">복사</button><button class="ghost danger" type="button" data-banner-delete data-banner-delete-url="/guild/<%= guild.id %>/partner/banner-license/<%= license._id %>/delete">삭제</button></div></td></tr><% }) %>
       </tbody></table></div>
     </article>
 </section>

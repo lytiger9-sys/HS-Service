@@ -260,7 +260,7 @@ export async function buildDashboardViewModel(context, guild, planId = "pro", li
     events,
     licenseSession,
     licenseStatus,
-    bannerLicenses: allLicenses.filter((license) => license.kind === "banner" && String(license.issuerGuildId || "") === String(guild.id)),
+    bannerLicenses: allLicenses.filter((license) => license.kind === "banner" && license.status !== "revoked" && String(license.issuerGuildId || "") === String(guild.id)),
     shop: normalizedSettings.shop,
     staffMembers,
     staffCounts,

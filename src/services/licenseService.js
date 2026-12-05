@@ -15,7 +15,7 @@ function normalizeCount(value) {
 
 function normalizeDurationDays(value) {
   const normalized = String(value ?? "").trim().toLowerCase();
-  if (["영구", "permanent", "lifetime"].includes(normalized)) return 0;
+  if (["영구", "영구 라이센스", "영구 라이선스", "무제한", "permanent", "lifetime", "0", "0일"].includes(normalized)) return 0;
   const days = Number(value);
   if (!Number.isInteger(days) || days < 1 || days > 3650) {
     throw new Error("라이선스 기간은 1일에서 3650일 사이의 정수 또는 영구여야 합니다.");
@@ -120,6 +120,14 @@ export function createLicenseService() {
         { new: true }
       ).lean();
       return result;
+    },
+
+    async revokeBanner(id, issuerGuildId) {
+      return LicenseModel.findOneAndUpdate(
+        { _id: id, kind: "banner", issuerGuildId: String(issuerGuildId), status: { $in: ["available", "active"] } },
+        { $set: { status: "revoked", revokedAt: new Date() } },
+        { new: true }
+      ).lean();
     },
 
     async findByKey(key) {

@@ -51,6 +51,7 @@
 
     });
   }
+  window.refreshDashboardPartial = refreshPartial;
 
   async function submitWithToast(event) {
     const form = event.target;
@@ -80,8 +81,10 @@
       if ("value" in statusButton) statusButton.value = label;
     };
     buttons.forEach((button) => { button.disabled = true; });
-    setButtonState("saving", "저장 중...");
-    showSiteToast("저장 중입니다...", "info");
+    const savingLabel = statusButton?.dataset.toastSavingLabel || "저장 중...";
+    const successLabel = statusButton?.dataset.toastSuccessLabel || "저장됨";
+    setButtonState("saving", savingLabel);
+    showSiteToast(statusButton?.dataset.toastSavingMessage || "저장 중입니다...", "info");
     try {
       const data = new FormData(form);
       const checkboxInputs = new Set([
@@ -141,7 +144,7 @@
       if (requestPath === "/license/issue" || /^\/license\/[^/]+\/revoke$/.test(requestPath)) {
         window.dispatchEvent(new CustomEvent("license:changed", { detail: payload }));
       }
-      setButtonState("saved", "저장됨");
+      setButtonState("saved", successLabel);
       showSiteToast(payload.message || "저장되었습니다.", "success");
       window.setTimeout(() => {
         if (statusButton?.dataset.saveState === "saved") {
@@ -174,4 +177,32 @@
     const form = event.target;
     if (form && String(form.tagName).toLowerCase() === "form") submitWithToast(event);
   }, true);
+
+  document.addEventListener("click", async (event) => {
+    const copyButton = event.target.closest?.("[data-banner-copy]");
+    if (copyButton) {
+      const value = copyButton.dataset.bannerCopy || "";
+      try {
+        await navigator.clipboard.writeText(value);
+        showSiteToast("상단배너 라이선스 키를 복사했습니다.", "success");
+      } catch {
+        showSiteToast("키 복사에 실패했습니다. 브라우저 권한을 확인해 주세요.", "error");
+      }
+      return;
+    }
+    const deleteButton = event.target.closest?.("[data-banner-delete]");
+    if (!deleteButton) return;
+    if (!window.confirm("이 상단배너 라이선스를 삭제할까요?")) return;
+    deleteButton.disabled = true;
+    try {
+      const response = await fetch(deleteButton.dataset.bannerDeleteUrl, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "fetch" } });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.ok) throw new Error(payload?.message || "라이선스 삭제에 실패했습니다.");
+      if (payload.partialUrl) await refreshPartial(payload.partialUrl, payload.partialTargets);
+      showSiteToast(payload.message || "상단배너 라이선스를 삭제했습니다.", "success");
+    } catch (error) {
+      deleteButton.disabled = false;
+      showSiteToast(error?.message || "라이선스 삭제에 실패했습니다.", "error");
+    }
+  });
 })();

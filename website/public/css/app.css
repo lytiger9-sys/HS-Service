@@ -2633,6 +2633,9 @@ body.dashboard-page { background: var(--ink-deep); }
   letter-spacing: -.035em;
   color: var(--ink);
 }
+.dashboard-page .banner-license-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.dashboard-page .banner-license-actions button,
+.dashboard-page .banner-inline-copy { margin: 6px 0 0; padding: 7px 10px; font-size: .78rem; }
 @media (max-width: 760px) {
   .dashboard-page .ticket-settings-actions { grid-template-columns: 1fr 1fr; gap: 8px; }
   .dashboard-page .banner-section-head { align-items: stretch; }

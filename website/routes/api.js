@@ -783,10 +783,30 @@ export function createApiRouter(context) {
       }
       const issued = await context.services.partners.issueBannerLicense(guildId, req.user.id, req.body.bannerDurationDays, issuerPlan);
       return wantsJson(req)
-        ? res.json({ ok: true, key: issued.key, durationDays: issued.durationDays, message: "상단배너 라이센스를 발급했습니다.", partialUrl: "/?partial=partner", partialTargets: ["banner-license-result", "banner-license-list"] })
+        ? res.json({ ok: true, key: issued.key, durationDays: issued.durationDays, message: "상단배너 라이센스를 발급했습니다.", partialUrl: "/?section=partner&partial=partner", partialTargets: ["banner-license-result", "banner-license-list"] })
         : res.redirect(`/?section=partner&bannerKey=${encodeURIComponent(issued.key)}`);
     } catch (error) {
       return wantsJson(req) ? res.status(400).json({ ok: false, message: error.message || "상단배너 라이센스 발급에 실패했습니다." }) : res.redirect(`/?section=partner&bannerError=${encodeURIComponent(error.message)}`);
+    }
+  });
+
+  router.post("/:guildId/partner/banner-license/:licenseId/delete", async (req, res, next) => {
+    try {
+      const { guildId, licenseId } = req.params;
+      const access = await resolveRequestAdministrator(context, req, guildId);
+      if (!access.allowed) return res.status(403).send("발급 서버의 관리자만 배너 라이선스를 삭제할 수 있습니다.");
+      const featureAccess = await requireFeature(context, guildId, "partner");
+      if (!featureAccess.allowed) return res.status(403).send(featureAccess.message);
+      const revoked = await context.services.licenses.revokeBanner(licenseId, guildId);
+      if (!revoked) {
+        const message = "이미 삭제되었거나 존재하지 않는 상단배너 라이선스입니다.";
+        return wantsJson(req) ? res.status(404).json({ ok: false, message }) : res.redirect(`/?section=partner&bannerError=${encodeURIComponent(message)}`);
+      }
+      return wantsJson(req)
+        ? res.json({ ok: true, message: "상단배너 라이선스를 삭제했습니다.", partialUrl: "/?section=partner&partial=partner", partialTargets: ["banner-license-list"] })
+        : res.redirect("/?section=partner");
+    } catch (error) {
+      return next(error);
     }
   });
 
